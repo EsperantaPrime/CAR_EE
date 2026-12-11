@@ -1,24 +1,30 @@
-//控制层:任务状态机,上电延时自动发车,不做终点判断
+//控制层:任务状态机,上电自动发车,按flag_times编排分段角度剧本
 #include "task.h"
 #include "control.h"
 #include "mode.h"
 #include "sensor.h"
+#include "imu.h"
 
-//上电到发车的延时,单位ms,留时间摆正车身并等IMU归零
-#define TASK_START_DELAY	1000
 //直线段目标速度,单位:每10ms编码器脉冲数,实车标定
 #define TASK_SPEED_STRAIGHT	20
 //弧线段目标速度,实车标定
 #define TASK_SPEED_CURVE	15
 
+#define TASK_ANGLE_A	40.0f		//余1直冲目标角
+#define TASK_ANGLE_B	-30.0f		//余2调整目标角
+#define TASK_ANGLE_C	140.0f		//余3直冲目标角
+#define TASK_ANGLE_D	-150.0f		//余0调整目标角,等价于210度
+
 static TaskState_t act_state;		//当前任务状态
 static uint32_t start_ms;		//上电计时基准
 static Sensor_Data act_sensor;	//本拍采样,只为取present喂mode
+static uint16_t last_flag;		//上次过线计数,用于检测进新段
 
 void Task_Init(void)
 {
 	act_state = TASK_IDLE;
 	start_ms = HAL_GetTick();
+	last_flag = 0;
 	Mode_Init();
 }
 
@@ -31,6 +37,8 @@ TaskState_t Task_GetState(void)
 void Task_Task(void)
 {
 	int16_t left,right;
+	uint16_t flag;
+	float yaw;
 
 	Sensor_Read(&act_sensor);
 	Mode_Update(act_sensor.present);
@@ -39,11 +47,54 @@ void Task_Task(void)
 	{
 		case TASK_IDLE:
 			//延时到就自动发车,这一拍仍给0速
-			if(HAL_GetTick()-start_ms >= TASK_START_DELAY) act_state = TASK_RUN;
+			if(HAL_GetTick()-start_ms >= 1000) act_state = TASK_RUN;
 			Control_SetTarget(0,0);
 			break;
 
 		case TASK_RUN:
+			flag = Mode_GetFlag();
+
+			//只在刚进新段时下角度命令,避免每拍清零微分基准
+			if(flag != last_flag)
+			{
+				last_flag = flag;
+				switch(flag%4)
+				{
+					case 1:	//直冲:40度,正常角度环
+						Control_SetAngle(TASK_ANGLE_A);
+						Control_SetAngleEnable(0);
+						break;
+					case 2:	//调整:目标-30度,使能交给下面每拍判断
+						Control_SetAngle(TASK_ANGLE_B);
+						break;
+					case 3:	//直冲:140度,正常角度环
+						Control_SetAngle(TASK_ANGLE_C);
+						Control_SetAngleEnable(0);
+						break;
+					case 0:	//调整:目标-150度,使能交给下面每拍判断
+						Control_SetAngle(TASK_ANGLE_D);
+						break;
+					default:
+						break;
+				}
+			}
+
+			//调整段每拍判断:没到位就强制开角度环,到了就关
+			switch(flag%4)
+			{
+				case 2:
+					yaw = IMU_GetYaw();
+					Control_SetAngleEnable(yaw > TASK_ANGLE_B ? 1 : 0);
+					break;
+				case 0:
+					yaw = IMU_GetYaw();
+					Control_SetAngleEnable(yaw > TASK_ANGLE_D ? 1 : 0);
+					break;
+				default:
+					break;
+			}
+
+			//速度按奇偶给,和角度剧本独立
 			if(Mode_Get() == MODE_STRAIGHT)
 			{
 				left = TASK_SPEED_STRAIGHT;
