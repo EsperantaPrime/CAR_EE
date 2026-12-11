@@ -54,7 +54,7 @@ static uint8_t g_uart0[17] = "waiting...";
 static uint8_t g_uart1[17] = "\0";
 
 //IMU加速度占位值,以后由imu.c替换
-static int16_t g_acc[3] = {-1024,512,-38};
+static int16_t g_acc;
 static float g_yaw;			//相对航向角
 
 //整行反白:16像素正好两页,按整字节取反
@@ -140,7 +140,7 @@ static void Menu_DrawImu(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,(uint8_t *)"加速度");
-	Menu_Fmt3(g_acc,buf);				//占位假数据,等接真值
+	Menu_Fmt1(g_acc,buf);
 	OLED_ShowStr(0,16,(uint8_t *)buf,1);
 	OLED_ShowChinese(0,24,(uint8_t *)"航向角");
 	t = (int16_t)(g_yaw*10.0f);			//放大10倍,保留1位小数
@@ -313,3 +313,7 @@ void Menu_SetYaw(float yaw)
 	g_yaw = yaw;				//只更新数据,刷屏交给200ms定时
 }
 
+void Menu_SetAccel(float z)
+{
+	g_acc = (int16_t)(z*10.0f);
+}

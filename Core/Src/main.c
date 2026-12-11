@@ -130,18 +130,16 @@ int main(void)
     /* USER CODE BEGIN 3 */
     //10ms璋冨害鏍囧織鐢盨ysTick缃綅,闂幆浠诲姟鍦ㄦ鎵ц
     if(g_control_flag)
-    {
-      g_control_flag = 0;
-      Main_UartShow();
-      Menu_SetYaw(IMU_GetYaw());
-      Menu_Task();
-      //鑿滃崟瀹炴祴闃舵:鍙湪涓昏彍鍗曢〉璺戦棴鐜?,杩涘瓙椤靛悗鐢垫満涓嶅姩
-      if(Menu_GetPage() == MENU_PAGE_MAIN)
-      {
-        Task_Task();
-        Control_Task();
-      }
-    }
+	{
+		IMU_Accel acc;
+		g_control_flag = 0;
+		Main_UartShow();
+		IMU_GetAccel(&acc);
+		Menu_SetAccel(acc.z);	//新增:喂加速度真值
+		Menu_SetYaw(IMU_GetYaw());
+		Menu_Task();
+	}
+
   }
   /* USER CODE END 3 */
 }
