@@ -197,11 +197,21 @@ static void Menu_Draw(void)
 {
 	switch(g_page)
 	{
-		case MENU_PAGE_MAIN: Menu_DrawMain(); break;
-		case MENU_PAGE_IMU:  Menu_DrawImu();  break;
-		case MENU_PAGE_UART: Menu_DrawUart(); break;
-		case MENU_PAGE_GRAY: Menu_DrawGray(); break;
-		case MENU_PAGE_SET:  Menu_DrawSet();  break;
+		case MENU_PAGE_MAIN:
+			Menu_DrawMain(); 
+			break;
+		case MENU_PAGE_IMU: 
+			Menu_DrawImu(); 
+			break;
+		case MENU_PAGE_UART:
+			Menu_DrawUart();
+			break;
+		case MENU_PAGE_GRAY: 
+			Menu_DrawGray();
+			break;
+		case MENU_PAGE_SET: 
+			Menu_DrawSet(); 
+			break;
 	}
 }
 
