@@ -1,0 +1,20 @@
+# Keil 编译产物
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.lst
+*.map
+*.sfr
+*.dep
+*.uvguix.*
+MDK-ARM/DebugConfig/
+
+# 备份文件
+*.bak
+*.bak_*
+
+# 系统文件
+Thumbs.db
+Desktop.ini

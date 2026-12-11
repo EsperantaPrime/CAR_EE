@@ -1,0 +1,16 @@
+{
+    "C_Cpp.default.configurationProvider": "ms-vscode.cpptools",
+    "files.associations": {
+        "*.h": "c",
+        "stm32f1xx_hal_conf.h": "c"
+    },
+    "files.encoding": "gbk",
+    "files.autoGuessEncoding": false,
+    "editor.formatOnSave": false,
+    "cortex-debug.armToolchainPath": "C:/Program Files (x86)/Arm GNU Toolchain arm-none-eabi/14.2 rel1/bin",
+    "cortex-debug.openocdPath": "C:/Users/a/AppData/Local/Microsoft/WinGet/Packages/xpack-dev-tools.openocd-xpack_Microsoft.Winget.Source_8wekyb3d8bbwe/xpack-openocd-0.12.0-7/bin/openocd.exe",
+    "search.exclude": {
+        "**/MDK-ARM/**": true,
+        "**/Drivers/CMSIS/DSP/**": true
+    }
+}

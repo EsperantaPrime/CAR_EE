@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Cortex-M3 调试 (ST-Link + OpenOCD)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "servertype": "openocd",
+            "device": "STM32F103C8",
+            "executable": "${workspaceFolder}/MDK-ARM/HAL_Study_7_EE/HAL_Study_7_EE.axf",
+            "configFiles": [
+                "interface/stlink.cfg",
+                "target/stm32f1x.cfg"
+            ],
+            "svdFile": "D:/private/Keil5/Keilloading/Keil/STM32F1xx_DFP/2.2.0/SVD/STM32F103xx.svd",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "Keil Build"
+        }
+    ]
+}

@@ -1,0 +1,305 @@
+//控制层:OLED多级菜单,纯应用层,只调oled/key/sensor,不改驱动
+#include "menu.h"
+#include "oled.h"
+#include "key.h"
+#include "sensor.h"
+
+#define MENU_ROW		16		//每项16行,字库只有16x16一种字号
+#define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
+#define MENU_SET_CNT	3		//系统设置项数
+#define MENU_LIVE_MS	200		//实时页面刷新间隔ms
+#define MENU_TITLE_H	16		//标题占16行
+#define MENU_ROWS		3		//标题下可显示3项
+
+//主菜单项
+static uint8_t *const g_main_menu[MENU_MAIN_CNT + 1] =
+{
+	(uint8_t *)"主菜单",
+	(uint8_t *)"IMU数据",
+	(uint8_t *)"串口消息",
+	(uint8_t *)"灰度数据",
+	(uint8_t *)"系统设置",
+};
+//IMU项
+static uint8_t *const g_IMU_menu[MENU_SET_CNT - 2] =
+{
+	(uint8_t *)"> 返回",
+};
+//串口消息项
+static uint8_t *const g_UART_menu[MENU_SET_CNT - 2] =
+{
+	(uint8_t *)"> 返回",
+};
+//灰度数据项
+static uint8_t *const g_sensor_menu[MENU_SET_CNT - 2] =
+{
+	(uint8_t *)"> 返回",
+};
+
+static uint8_t *const g_set_menu[MENU_SET_CNT] =
+{
+	(uint8_t *)"时间设置",
+	(uint8_t *)"语言选择",
+	(uint8_t *)"> 返回",
+};
+
+static uint8_t g_page;			//当前页面
+static uint8_t g_cursor;		//主菜单1..4,设置页0..2
+static uint8_t g_dirty;			//1=需要重画
+static uint32_t g_live_tick;	//实时页面上次刷新时刻
+static Sensor_Data g_sensor;	//灰度页数据     
+
+//串口页两行,等待usart模块填充
+static uint8_t g_uart0[17] = "waiting...";
+static uint8_t g_uart1[17] = "\0";
+
+//IMU加速度占位值,以后由imu.c替换
+static int16_t g_acc[3] = {-1024,512,-38};
+static float g_yaw;			//相对航向角
+
+//整行反白:16像素正好两页,按整字节取反
+static void Menu_InvertRow(uint8_t y)
+{
+	uint8_t page = (uint8_t)(y/8);
+	uint8_t x;
+	for(x=0;x<SCREEN_COLUMN;x++)
+	{
+		ScreenBuffer[page][x] ^= 0xFF;
+		ScreenBuffer[page+1][x] ^= 0xFF;
+	}
+}
+
+//三轴整数拼成"x-1024 y512 z-38",6x8一行最多21字符
+static void Menu_Fmt3(int16_t *v,uint8_t *buf)
+{
+	uint8_t n=0,i,t,neg;
+	int16_t a;
+	uint8_t tmp[6];
+
+	for(i=0;i<3;i++)
+	{
+		buf[n++] = (uint8_t)("xyz"[i]);
+		a = v[i];
+		neg = 0;
+		if(a<0){ neg=1; a=(int16_t)(-a); }
+		if(neg) buf[n++] = '-';
+		t = 0;
+		if(a==0) tmp[t++] = '0';
+		while(a>0){ tmp[t++] = (uint8_t)(a%10+'0'); a/=10; }
+		while(t>0) buf[n++] = tmp[--t];			//倒序翻正
+		if(i<2) buf[n++] = ' ';
+		if(n>19) break;							//防超宽
+	}
+	buf[n] = '\0';
+}
+
+//把放大10倍的整数格式化成"12.3",6x8一行放得下
+static void Menu_Fmt1(int16_t v,uint8_t *buf)
+{
+	uint8_t n=0,t=0,neg=0;
+	uint8_t tmp[6];
+	int16_t a,whole;
+	uint8_t frac;
+
+	a = v;
+	if(a<0){ neg=1; a=(int16_t)(-a); }
+	whole = (int16_t)(a/10);			//整数部分
+	frac = (uint8_t)(a%10);			//小数部分
+	if(neg) buf[n++]='-';
+	if(whole==0) buf[n++]='0';
+	while(whole>0){ tmp[t++]=(uint8_t)(whole%10+'0'); whole/=10; }
+	while(t>0) buf[n++]=tmp[--t];
+	buf[n++]='.';
+	buf[n++]=(uint8_t)(frac+'0');
+	buf[n]='\0';
+}
+
+//主菜单:[0]标题固定,[1..4]选项滚动,窗口3行
+static void Menu_DrawMain(void)
+{
+	uint8_t i,idx,y;
+	uint8_t top = (uint8_t)(((g_cursor-1)/MENU_ROWS)*MENU_ROWS + 1);
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,g_main_menu[0]);		//标题固定第0行
+	for(i=0;i<MENU_ROWS;i++)
+	{
+		idx = (uint8_t)(top+i);
+		if(idx>MENU_MAIN_CNT) break;			//选项最大编号4
+		y = (uint8_t)(MENU_TITLE_H+i*MENU_ROW);
+		OLED_ShowChinese(0,(int16_t)y,g_main_menu[idx]);
+		if(idx==g_cursor) Menu_InvertRow(y);	//高亮用总编号idx
+	}
+	OLED_RefreshRAM();
+}
+//IMU页:加速度占位,航向角显示真值
+static void Menu_DrawImu(void)
+{
+	uint8_t buf[24];
+	int16_t t;
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"加速度");
+	Menu_Fmt3(g_acc,buf);				//占位假数据,等接真值
+	OLED_ShowStr(0,16,(uint8_t *)buf,1);
+	OLED_ShowChinese(0,24,(uint8_t *)"航向角");
+	t = (int16_t)(g_yaw*10.0f);			//放大10倍,保留1位小数
+	Menu_Fmt1(t,buf);
+	OLED_ShowStr(0,40,(uint8_t *)buf,1);
+	OLED_ShowChinese(0,48,g_IMU_menu[0]);
+	OLED_RefreshRAM();
+}
+
+//串口页:标题16+消息16x2+返回16=64行
+static void Menu_DrawUart(void)
+{
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"串口消息");
+	OLED_ShowStr(0,16,g_uart0,2);
+	OLED_ShowStr(0,32,g_uart1,2);
+	OLED_ShowChinese(0,48,g_UART_menu[0]);
+	OLED_RefreshRAM();
+}
+
+//灰度页:标题16+12位二进制16+返回16=48行
+static void Menu_DrawGray(void)
+{
+	uint8_t buf[13],i;
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"灰度数据");	//标题固定
+	for(i=0;i<12;i++)
+		buf[i] = (g_sensor.mask & (0x0800>>i)) ? '1' : '0';
+	buf[12] = '\0';
+	OLED_ShowStr(0,16,buf,2);
+	OLED_ShowChinese(0,48,g_sensor_menu[0]);	//返回,数组只有1项
+	OLED_RefreshRAM();
+}
+
+//系统设置页:标题16+3项16=64行
+static void Menu_DrawSet(void)
+{
+	uint8_t i,y;
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"系统设置");
+	for(i=0;i<MENU_SET_CNT;i++)
+	{
+		y = (uint8_t)(MENU_TITLE_H+i*MENU_ROW);
+		OLED_ShowChinese(0,(int16_t)y,g_set_menu[i]);
+		if(i==g_cursor) Menu_InvertRow(y);
+	}
+	OLED_RefreshRAM();
+}
+
+//按页面分发
+static void Menu_Draw(void)
+{
+	switch(g_page)
+	{
+		case MENU_PAGE_MAIN: Menu_DrawMain(); break;
+		case MENU_PAGE_IMU:  Menu_DrawImu();  break;
+		case MENU_PAGE_UART: Menu_DrawUart(); break;
+		case MENU_PAGE_GRAY: Menu_DrawGray(); break;
+		case MENU_PAGE_SET:  Menu_DrawSet();  break;
+	}
+}
+
+//PB11:主菜单1..4循环,设置页0..2循环,数据页不响应
+static void Menu_Next(void)
+{
+	if(g_page==MENU_PAGE_MAIN)
+	{
+		g_cursor++;
+		if(g_cursor>MENU_MAIN_CNT) g_cursor=1;	//回绕到1,不是0
+	}
+	else if(g_page==MENU_PAGE_SET)
+	{
+		g_cursor++;
+		if(g_cursor>=MENU_SET_CNT) g_cursor=0;
+	}
+}
+
+//PC13:进入子页或返回
+static void Menu_Enter(void)
+{
+	switch(g_page)
+	{
+		case MENU_PAGE_MAIN:
+			if(g_cursor==1) g_page=MENU_PAGE_IMU;
+			else if(g_cursor==2) g_page=MENU_PAGE_UART;
+			else if(g_cursor==3) g_page=MENU_PAGE_GRAY;
+			else g_page=MENU_PAGE_SET;
+			g_cursor=0;
+			break;
+
+		case MENU_PAGE_SET:
+			if(g_cursor==2) g_page=MENU_PAGE_MAIN;
+			g_cursor=1;							//回主菜单选中第1项
+			break;
+
+		default:								//数据页一律回主菜单
+			g_page=MENU_PAGE_MAIN;
+			g_cursor=1;
+			break;
+	}
+}
+
+void Menu_Init(void)
+{
+	g_page = MENU_PAGE_MAIN;
+	g_cursor = 1;
+	g_dirty = 1;
+	g_live_tick = 0;
+	Menu_Draw();
+}
+//10ms调用:扫键+实时页面定时刷新
+void Menu_Task(void)
+{
+	uint8_t key;
+	uint32_t now;
+
+	key = Key_Scan();
+
+	if(key & KEY_PB11){ Menu_Next(); g_dirty=1; }
+	if(key & KEY_PC13){ Menu_Enter(); g_dirty=1; }
+
+	//IMU和灰度页需要定时刷新数据
+	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY)
+	{
+		now = HAL_GetTick();
+		if((now-g_live_tick)>=MENU_LIVE_MS)
+		{
+			g_live_tick = now;
+			if(g_page==MENU_PAGE_GRAY) Sensor_Read(&g_sensor);
+			g_dirty = 1;
+		}
+	}
+
+	if(g_dirty)
+	{
+		Menu_Draw();
+		g_dirty = 0;
+	}
+}
+
+uint8_t Menu_GetPage(void)
+{
+	return g_page;
+}
+
+void Menu_SetUartLine(uint8_t *line0,uint8_t *line1)
+{
+	uint8_t i;
+	for(i=0;i<16;i++) g_uart0[i] = (line0!=0) ? line0[i] : ' ';
+	for(i=0;i<16;i++) g_uart1[i] = (line1!=0) ? line1[i] : ' ';
+	g_uart0[16] = '\0';
+	g_uart1[16] = '\0';
+	g_dirty = 1;
+}
+
+void Menu_SetYaw(float yaw)
+{
+	g_yaw = yaw;				//只更新数据,刷屏交给200ms定时
+}
+
