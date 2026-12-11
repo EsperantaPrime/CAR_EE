@@ -9,12 +9,12 @@
 #include "key.h"
 #include "menu.h"
 #include "imu.h"  
+#include "mode.h"
 
 //角度环参数,实车标定
 #define ANGLE_KP        0.4f    //比例:每度误差的差速量
 #define ANGLE_KD        100.0f  //微分:抑制过冲
 #define ANGLE_LIMIT     10      //差速限幅,防止一侧倒转
-#define ANGLE_DEADZONE  1.0f    //死区:静止抖动不修正
 
 //10ms调度标志
 volatile uint8_t g_control_flag = 0;
@@ -25,9 +25,9 @@ static PID g_pid_right;
 //12路传感器采样数据
 static Sensor_Data g_sensor;
 
-static float s_angle_target = 0.0f;  //目标航向,单位度
-static float s_last_bias = 0.0f;     //上次误差,算微分用
-
+static float target_angle_target = 0.0f;  //目标航向,单位度
+static float last_bias = 0.0f;   		  //上次误差,算微分用
+static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志
 
 //目标速度,单位:每10ms编码器脉冲数
 static int16_t g_target_left = 0;
@@ -39,14 +39,12 @@ static int16_t Angle_GetOffset(void)
 {
 	float bias,rate,out;
 
-	bias = s_angle_target - IMU_GetYaw();       //角度误差
+	bias = target_angle_target - IMU_GetYaw();       //角度误差
 	if(bias < -180.0f) bias += 360.0f;          //跨0修正
 	if(bias > 180.0f) bias -= 360.0f;
 
-	if(bias>-ANGLE_DEADZONE && bias<ANGLE_DEADZONE) bias=0.0f;  //死区
-
-	rate = bias - s_last_bias;                  //微分项
-	s_last_bias = bias;
+	rate = bias - last_bias;                  //微分项
+	last_bias = bias;
 
 	out = ANGLE_KP*bias + ANGLE_KD*rate;        //PD
 	if(out > ANGLE_LIMIT) out = ANGLE_LIMIT;    //限幅,防倒转
@@ -91,7 +89,7 @@ void Control_Task(void)
 	correct = Line_GetCorrection(&g_sensor);
 
 	//丢线=直线段用角度环,压线=弧段用循迹环,二者互斥
-	if(g_sensor.present == 0) offset = Angle_GetOffset();
+	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
 
 	//差速叠加:左减右加(角度),左加右减(循迹)
@@ -117,3 +115,17 @@ void Control_SetTarget(int16_t left,int16_t right)
 	g_target_left = left;
 	g_target_right = right;
 }
+
+//设定航向目标角度,并清微分基准防切换时跳变
+void Control_SetAngle(float target)
+{
+	target_angle_target = target;
+	last_bias = 0.0f;
+}
+
+//角度环强制使能
+void Control_SetAngleEnable(uint8_t enable)
+{
+	angle_enable_flag = enable;
+}
+

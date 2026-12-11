@@ -17,5 +17,11 @@ void Control_Init(void);
 void Control_Task(void);
 //设定左右轮目标速度,单位为每10ms编码器脉冲数
 void Control_SetTarget(int16_t left,int16_t right);
+//设定航向目标角度
+void Control_SetAngle(float target);
+//角度环强制使能:1=无条件启用,0=按丢线/压线自动判断
+void Control_SetAngleEnable(uint8_t enable);
+
+
 
 #endif
