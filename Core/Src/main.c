@@ -128,19 +128,25 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    //10ms璋冨害鏍囧織鐢盨ysTick缃綅,闂幆浠诲姟鍦ㄦ鎵ц
-    if(g_control_flag)
+    //10ms调度标志由SysTick置位,闭环任务在此执行
+   if(g_control_flag)
 	{
 		IMU_Accel acc;
 		g_control_flag = 0;
 		Main_UartShow();
 		IMU_GetAccel(&acc);
-		Menu_SetAccel(acc.z);	//新增:喂加速度真值
+		Menu_SetAccel(acc.z);
 		Menu_SetYaw(IMU_GetYaw());
 		Menu_Task();
-	}
 
-  }
+		//菜单实测阶段:只在主菜单页跑闭环,进子页后电机不动
+		if(Menu_GetPage() == MENU_PAGE_MAIN)
+		{
+			Task_Task();
+			Control_Task();
+		}
+	}
+}
   /* USER CODE END 3 */
 }
 
