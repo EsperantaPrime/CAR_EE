@@ -13,9 +13,7 @@
 #define AT24C02_TRIALS			10
 #define AT24C02_ADDRESS_SIZE	I2C_MEMADD_SIZE_8BIT 		
 
-HAL_StatusTypeDef AT24C02_IsDeviceReady(void);
 HAL_StatusTypeDef AT24C02_WriteOneByte(uint16_t MemAddress, uint8_t Data);
 HAL_StatusTypeDef AT24C02_ReadOneByte(uint16_t MemAddress, uint8_t *Data);
 HAL_StatusTypeDef AT24C02_ReadByte(uint16_t MemAddress, uint8_t *pBuffer, uint16_t bufferlength);
-HAL_StatusTypeDef AT24C02_WriteInOnePage(uint16_t MemAddress, uint8_t *pBuffer, uint16_t bufferlength);
 HAL_StatusTypeDef AT24C02_WriteLongData(uint16_t MemAddress, uint8_t *pBuffer, uint16_t bufferlength);

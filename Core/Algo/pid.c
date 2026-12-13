@@ -28,16 +28,6 @@ void PID_Init(PID *pid, float Kp, float Ki, float Kd, float K2, float out_min, f
 }
 
 
-//复位数值：只清历史值不改参数
-void PID_Reset(PID *pid)
-{
-    pid->integral_sum = 0.0f;
-    pid->last_err = 0.0f;
-    pid->last_actual = 0.0f;
-    pid->output = 0.0f;
-	pid->differential = 0.0f;
-
-}
 
 //单独改PID四个参数
 void PID_SetParameter(PID *pid,float Kp, float Ki, float Kd,float K2)
@@ -47,29 +37,7 @@ void PID_SetParameter(PID *pid,float Kp, float Ki, float Kd,float K2)
     pid->Kd = Kd;
 	pid->K2 = K2;
 }
-//单独改输出上下限
-void PID_SetLimit(PID *pid, float out_min, float out_max)
-{
-	pid->out_max = out_max;
-	pid->out_min = out_min;
-	pid->integral_max = out_max;
-	pid->integral_min = out_min;
-}
-// 单独改积分限幅
-void PID_SetIntegralLimit(PID *pid, float integral_min, float integral_max)
-{
-	if (pid == NULL) return;
-	pid->integral_min = integral_min;
-	pid->integral_max = integral_max;
-	if (pid->integral_sum < integral_min) pid->integral_sum = integral_min;
-	if (pid->integral_sum > integral_max) pid->integral_sum = integral_max;
-}
 
-//单独改死区
-void PID_SetDeadzone(PID *pid, float dead_zone)
-{	
-	pid->dead_zone = dead_zone;
-}
 
 // PID 计算
 float PID_Calc(PID *pid, float target, float actual, float period)

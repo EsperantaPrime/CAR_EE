@@ -67,11 +67,6 @@ void Serial_SendByte(uint8_t Byte)
 	HAL_UART_Transmit(&huart1,&Byte,1,0xFFFF);
 }
 
-void Serial_SendArray(uint8_t *Array,uint16_t Length)
-{
-	uint16_t i;
-	for(i=0;i<Length;i++) Serial_SendByte(Array[i]);
-}
 
 void Serial_SendString(char *String)
 {
@@ -79,19 +74,7 @@ void Serial_SendString(char *String)
 	for(i=0;String[i]!='\0';i++) Serial_SendByte((uint8_t)String[i]);
 }
 
-static uint32_t Serial_Pow(uint32_t X,uint32_t Y)
-{
-	uint32_t Result=1;
-	while(Y--) Result*=X;
-	return Result;
-}
 
-void Serial_SendNumber(uint32_t Number,uint8_t Length)
-{
-	uint8_t i;
-	for(i=0;i<Length;i++)
-		Serial_SendByte((uint8_t)(Number/Serial_Pow(10,Length-i-1)%10+'0'));
-}
 
 //不用printf重定向时的格式化发送,用snprintf防溢出
 void Serial_Printf(char *format,...)

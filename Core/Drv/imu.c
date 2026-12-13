@@ -6,9 +6,7 @@
 #define IMU_FRAME_LEN	11
 
 static IMU_Angle s_angle;		//角度,单位度
-static IMU_Gyro s_gyro;			//角速度,单位度每秒
 static IMU_Accel s_accel;		//加速度,单位米每二次方秒
-static IMU_Quat s_quat;			//四元数
 static float s_zero;			//yaw零位基准,单位度
 static uint8_t s_updated;		//收到过角度帧
 static uint32_t s_boot_ms;		//上电时刻,用于避开模块启动期
@@ -67,21 +65,10 @@ static void IMU_ParseFrame(void)
 			if(!s_updated && (HAL_GetTick()-s_boot_ms)>=500) s_zero = s_angle.yaw;
 			s_updated = 1;
 			break;
-		case 0xAA:				//角速度
-			s_gyro.x = (float)v[0]/32768.0f*2000.0f;
-			s_gyro.y = (float)v[1]/32768.0f*2000.0f;
-			s_gyro.z = (float)v[2]/32768.0f*2000.0f;
-			break;
 		case 0xCC:				//加速度
 			s_accel.x = (float)v[0]/32768.0f*16.0f*9.8f;
 			s_accel.y = (float)v[1]/32768.0f*16.0f*9.8f;
 			s_accel.z = (float)v[2]/32768.0f*16.0f*9.8f;
-			break;
-		case 0xDD:				//四元数
-			s_quat.q0 = (float)v[0]/32768.0f;
-			s_quat.q1 = (float)v[1]/32768.0f;
-			s_quat.q2 = (float)v[2]/32768.0f;
-			s_quat.q3 = (float)v[3]/32768.0f;
 			break;
 		default:
 			break;
@@ -140,17 +127,7 @@ void IMU_Init(void)
 	__HAL_UART_ENABLE_IT(&huart2,UART_IT_RXNE);
 }
 
-//读取角度
-void IMU_GetAngle(IMU_Angle *a)
-{
-	*a = s_angle;
-}
 
-//读取角速度
-void IMU_GetGyro(IMU_Gyro *g)
-{
-	*g = s_gyro;
-}
 
 //读取加速度
 void IMU_GetAccel(IMU_Accel *a)
@@ -158,11 +135,6 @@ void IMU_GetAccel(IMU_Accel *a)
 	*a = s_accel;
 }
 
-//读取四元数
-void IMU_GetQuat(IMU_Quat *q)
-{
-	*q = s_quat;
-}
 
 //相对航向角,单位度,双向跨0修正
 float IMU_GetYaw(void)
@@ -176,8 +148,3 @@ float IMU_GetYaw(void)
 	return yaw;
 }
 
-//当前朝向记为0基准
-void IMU_SetZero(void)
-{
-	if(s_updated) s_zero = s_angle.yaw;
-}

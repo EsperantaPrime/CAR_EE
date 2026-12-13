@@ -1,12 +1,6 @@
 //硬件层:AT24C02铁电EEPROM读写,分页写与长数据写入,封装I2C句柄
 #include "eeprom.h"
 
-//检测器件是否应答
-//trials次尝试,每次超时timeout毫秒
-HAL_StatusTypeDef AT24C02_IsDeviceReady(void)
-{
-	return HAL_I2C_IsDeviceReady(&I2C_HANDLE, AT24C02_ADDRESS, AT24C02_TRIALS, AT24C02_TIMEOUT);
-}
 
 //向指定地址写1个字节
 HAL_StatusTypeDef AT24C02_WriteOneByte(uint16_t MemAddress, uint8_t Data)
@@ -33,17 +27,6 @@ HAL_StatusTypeDef AT24C02_ReadByte(uint16_t MemAddress, uint8_t *pBuffer, uint16
 		 pBuffer, bufferlength, AT24C02_TIMEOUT);
 }
 
-//在单页内连续写多个字节
-//bufferlength不能超过页大小,超出会回卷到页首
-HAL_StatusTypeDef AT24C02_WriteInOnePage(uint16_t MemAddress, uint8_t *pBuffer, uint16_t bufferlength)
-{
-	if(bufferlength > AT24C02_PAGE_SIZE)
-	{
-		return HAL_ERROR;
-	}
-	return HAL_I2C_Mem_Write(&I2C_HANDLE, AT24C02_ADDRESS, MemAddress, AT24C02_ADDRESS_SIZE,
-		pBuffer, bufferlength, AT24C02_TIMEOUT);
-}
 
 //写大于8个字节的长数据
 //超过页大小时自动分页写,每页之间延时等待写周期完成

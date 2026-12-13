@@ -69,29 +69,6 @@ static void Menu_InvertRow(uint8_t y)
 	}
 }
 
-//三轴整数拼成"x-1024 y512 z-38",6x8一行最多21字符
-static void Menu_Fmt3(int16_t *v,uint8_t *buf)
-{
-	uint8_t n=0,i,t,neg;
-	int16_t a;
-	uint8_t tmp[6];
-
-	for(i=0;i<3;i++)
-	{
-		buf[n++] = (uint8_t)("xyz"[i]);
-		a = v[i];
-		neg = 0;
-		if(a<0){ neg=1; a=(int16_t)(-a); }
-		if(neg) buf[n++] = '-';
-		t = 0;
-		if(a==0) tmp[t++] = '0';
-		while(a>0){ tmp[t++] = (uint8_t)(a%10+'0'); a/=10; }
-		while(t>0) buf[n++] = tmp[--t];			//倒序翻正
-		if(i<2) buf[n++] = ' ';
-		if(n>19) break;							//防超宽
-	}
-	buf[n] = '\0';
-}
 
 //把放大10倍的整数格式化成"12.3",6x8一行放得下
 static void Menu_Fmt1(int16_t v,uint8_t *buf)

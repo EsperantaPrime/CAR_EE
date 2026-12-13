@@ -28,10 +28,6 @@ void Task_Init(void)
 	Mode_Init();
 }
 
-TaskState_t Task_GetState(void)
-{
-	return act_state;
-}
 
 //10ms周期调度
 void Task_Task(void)

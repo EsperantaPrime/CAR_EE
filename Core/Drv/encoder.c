@@ -9,19 +9,6 @@ void Encoder_Init(void)
 	HAL_TIM_Encoder_Start(&htim3,TIM_CHANNEL_ALL);
 }
 
-//读取指定路累计脉冲数
-//强转int16_t是为了把65535还原成-1,得到带符号的转向
-int16_t Encoder_Read(Motor_Channel ch)
-{
-	if(ch == left)
-	{
-		return (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
-	}
-	else
-	{
-		return (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
-	}
-}
 
 //读取并清零指定路脉冲数
 //每个控制周期调用一次,返回值就是这一周期的增量

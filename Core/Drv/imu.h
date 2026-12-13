@@ -38,11 +38,7 @@ typedef struct
 } IMU_Quat;
 
 void IMU_Init(void);
-void IMU_GetAngle(IMU_Angle *a);
-void IMU_GetGyro(IMU_Gyro *g);
 void IMU_GetAccel(IMU_Accel *a);
-void IMU_GetQuat(IMU_Quat *q);
 float IMU_GetYaw(void);			//相对航向角,单位度
-void IMU_SetZero(void);			//当前朝向记为0基准
 
 #endif

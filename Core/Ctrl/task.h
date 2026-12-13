@@ -15,6 +15,5 @@ typedef enum
 void Task_Init(void);
 void Task_Start(void);
 void Task_Task(void);				//10ms周期调度
-TaskState_t Task_GetState(void);	//调试用:读当前状态
 
 #endif

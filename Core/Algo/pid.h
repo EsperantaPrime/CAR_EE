@@ -27,11 +27,7 @@ typedef struct
 }PID;
 
 void PID_Init(PID *pid, float Kp, float Ki, float Kd,float K2, float out_min, float out_max);
-void PID_Reset(PID *pid);
 void PID_SetParameter(PID *pid,float Kp, float Ki, float Kd,float K2);
-void PID_SetLimit(PID *pid, float out_min, float out_max);
 /* 积分限幅与输出限幅分开设置 */
-void PID_SetIntegralLimit(PID *pid, float integral_min, float integral_max);
-void PID_SetDeadzone(PID *pid, float dead_zone);
 float PID_Calc(PID *pid, float target, float actual, float period);
 
