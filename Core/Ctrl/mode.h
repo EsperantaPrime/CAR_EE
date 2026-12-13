@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+extern uint16_t flag_times;		//过线次数,控制层判断奇偶段用
+
 typedef enum 
 {
 	MODE_STRAIGHT,		//直线段,角度环定向

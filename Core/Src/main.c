@@ -30,6 +30,8 @@
 #include "serial.h"
 #include "imu.h"
 #include "task.h"
+#include "vofa.h"
+#include "mode.h"
 
 
 /* USER CODE END Includes */
@@ -64,18 +66,31 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 static uint8_t s_uart_show[2][17] = {"waiting...","\0"};
+static uint32_t s_vofa_ms = 0;		//VOFA发送节拍
 static void Main_UartShow(void)
 {
 	uint8_t buf[SERIAL_ROW_LENGTH];
 	uint8_t i,n;
 
 	if(!Serial_GetPacket((char *)buf)) return;
+	Control_ParseParam((char *)buf);	//参数命令先解析,普通文本会被忽略
 	for(i=0;i<17;i++) s_uart_show[1][i]=s_uart_show[0][i];
 	for(n=0;n<16 && buf[n]!='\0';n++) s_uart_show[0][n]=buf[n];
 	for(;n<16;n++) s_uart_show[0][n]=' ';
 	s_uart_show[0][16]='\0';
 	Menu_SetUartLine(s_uart_show[0],s_uart_show[1]);
 }
+//VOFA调试输出:50ms一帧,组装数据后交vofa发送
+static void Main_VofaShow(void)
+{
+	if(HAL_GetTick()-s_vofa_ms < 50) return;
+	s_vofa_ms = HAL_GetTick();
+	VOFA_Send(IMU_GetYaw(),Control_GetAngleTarget(),
+	          Control_GetTargetLeft(),Control_GetTargetRight(),
+	          Control_GetActualLeft(),Control_GetActualRight(),
+	          Mode_GetFlag(),Mode_Get());
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -118,7 +133,6 @@ int main(void)
   Serial_Init();
   IMU_Init();
   Task_Init();
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -138,6 +152,7 @@ int main(void)
 		Menu_SetAccel(acc.z);
 		Menu_SetYaw(IMU_GetYaw());
 		Menu_Task();
+		Main_VofaShow();
 
 		//菜单实测阶段:只在主菜单页跑闭环,进子页后电机不动
 		if(Menu_GetPage() == MENU_PAGE_MAIN)

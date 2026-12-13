@@ -10,11 +10,16 @@
 #include "menu.h"
 #include "imu.h"  
 #include "mode.h"
+#include "eeprom.h"
+#include <string.h>
+#include <stdlib.h>
 
-//角度环参数,实车标定
-#define ANGLE_KP        0.4f    //比例:每度误差的差速量
-#define ANGLE_KD        100.0f  //微分:抑制过冲
-#define ANGLE_LIMIT     10      //差速限幅,防止一侧倒转
+#define ANGLE_LIMIT     10	
+
+//角度环参数
+Param_t g_param = {0.4f,100.0f, 30.0f,3.0f,5.0f};	//默认值
+static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
+
 
 //10ms调度标志
 volatile uint8_t g_control_flag = 0;
@@ -32,6 +37,8 @@ static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志
 //目标速度,单位:每10ms编码器脉冲数
 static int16_t g_target_left = 0;
 static int16_t g_target_right = 0;
+static int16_t g_actual_left = 0;
+static int16_t g_actual_right = 0;
 
 
 //角度环:输出左右轮差速量,单位脉冲/10ms
@@ -46,7 +53,7 @@ static int16_t Angle_GetOffset(void)
 	rate = bias - last_bias;                  //微分项
 	last_bias = bias;
 
-	out = ANGLE_KP*bias + ANGLE_KD*rate;        //PD
+	out = g_param.angle_kp*bias + g_param.angle_kd*rate;	//PD
 	if(out > ANGLE_LIMIT) out = ANGLE_LIMIT;    //限幅,防倒转
 	if(out < -ANGLE_LIMIT) out = -ANGLE_LIMIT;
 	return (int16_t)out;
@@ -57,9 +64,10 @@ void Control_Init(void)
 {
 	Key_Init();
 	//位置式PID参数,实车需标定
-	//Kp=0.5,Ki=0.05,Kd=0,输出限幅±999对应PWM占空比
+	//默认Kp=30,Ki=3,Kd=5,输出限幅±999对应PWM占空比,实车可VOFA在线改
 	PID_Init(&g_pid_left,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
 	PID_Init(&g_pid_right,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
+	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
 	HAL_TIM_PWM_Start(&htim4,TIM_CHANNEL_3);
@@ -102,6 +110,8 @@ void Control_Task(void)
 
 	cnt_left  = Encoder_ReadClear(left);
 	cnt_right = Encoder_ReadClear(right);
+	g_actual_left  = cnt_left;
+	g_actual_right = cnt_right;	//存本周期实测速度供VOFA读
 
 	pwm_left  = PID_Calc(&g_pid_left, (float)target_left, (float)cnt_left, CONTROL_PERIOD);
 	pwm_right = PID_Calc(&g_pid_right,(float)target_right,(float)cnt_right,CONTROL_PERIOD);
@@ -129,3 +139,78 @@ void Control_SetAngleEnable(uint8_t enable)
 	angle_enable_flag = enable;
 }
 
+//上电加载:从EEPROM读5个float,首字节非0xA5则用默认值
+//放在Control_Init()里,PID_Init之后调用
+void Param_Load(void)
+{
+	uint8_t flag;
+	if(AT24C02_ReadOneByte(PARAM_ADDR,&flag) != HAL_OK) return;
+	if(flag != 0xA5) return;	//空片或无效,保留默认值
+	AT24C02_ReadByte(PARAM_ADDR+1,(uint8_t *)&g_param,sizeof(Param_t));
+	//把读回的速度参数推进两个PID实例
+	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+}
+
+//保存到EEPROM:先写有效标志,再连续写5个float
+void Param_Save(void)
+{
+	uint8_t flag = 0xA5;
+	AT24C02_WriteOneByte(PARAM_ADDR,flag);
+	HAL_Delay(5);
+	AT24C02_WriteLongData(PARAM_ADDR+1,(uint8_t *)&g_param,sizeof(Param_t));
+}
+
+//解析一行参数命令:如"A_KP=0.5",匹配就改g_param并同步到PID,返回1
+uint8_t Control_ParseParam(char *line)
+{
+	char name[8],*eq;
+	uint8_t i;
+	float v;
+
+	eq = strchr(line,'=');
+	if(eq==0) return 0;					//没有等号,不是参数命令
+	i = 0;
+	while(line+i<eq && i<7){ name[i]=line[i]; i++; }
+	name[i] = '\0';
+	v = (float)atof(eq+1);
+
+	if(strcmp(name,"A_KP")==0) g_param.angle_kp = v;
+	else if(strcmp(name,"A_KD")==0) g_param.angle_kd = v;
+	else if(strcmp(name,"S_KP")==0) g_param.vel_kp = v;
+	else if(strcmp(name,"S_KI")==0) g_param.vel_ki = v;
+	else if(strcmp(name,"S_KD")==0) g_param.vel_kd = v;
+	else return 0;
+
+	//速度参数改了要同步进两个PID实例才生效
+	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+	Param_Save();
+	return 1;
+}
+
+//调试用:读左右轮目标速度
+int16_t Control_GetTargetLeft(void)
+{
+	return g_target_left;
+}
+int16_t Control_GetTargetRight(void)
+{
+	return g_target_right;
+}
+
+//调试用:读左右轮本周期实测速度
+int16_t Control_GetActualLeft(void)
+{
+	return g_actual_left;
+}
+int16_t Control_GetActualRight(void)
+{
+	return g_actual_right;
+}
+
+//调试用:读当前目标航向角
+float Control_GetAngleTarget(void)
+{
+	return target_angle_target;
+}

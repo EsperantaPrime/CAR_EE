@@ -880,6 +880,11 @@
               <FileType>1</FileType>
               <FilePath>../Core/Drv/serial.c</FilePath>
             </File>
+            <File>
+              <FileName>vofa.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Drv/vofa.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
