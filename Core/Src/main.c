@@ -32,6 +32,9 @@
 #include "task.h"
 #include "vofa.h"
 #include "mode.h"
+#include "key.h"
+#include "oled.h"
+#include <stdio.h>
 
 
 /* USER CODE END Includes */
@@ -43,6 +46,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define MAIN_KEY_TEST	1	//1=按键测试模式(只刷OLED,不跑菜单/电机),0=正常
 
 /* USER CODE END PD */
 
@@ -65,6 +69,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+#if !MAIN_KEY_TEST
 static uint8_t s_uart_show[2][17] = {"waiting...","\0"};
 static uint32_t s_vofa_ms = 0;		//VOFA发送节拍
 static void Main_UartShow(void)
@@ -90,6 +95,39 @@ static void Main_VofaShow(void)
 	          Control_GetActualLeft(),Control_GetActualRight(),
 	          Mode_GetFlag(),Mode_Get());
 }
+#endif
+
+
+#if MAIN_KEY_TEST
+//按键测试:每200ms在OLED刷新PB11/PC13原始电平与Key_Scan按下计数
+static void Main_KeyTest(void)
+{
+	static uint32_t cnt_pb11 = 0, cnt_pc13 = 0;
+	static uint32_t tick = 0;
+	static uint8_t  last_key = 0;
+	uint8_t key = Key_Scan();
+	uint8_t pb  = (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_11) == GPIO_PIN_SET) ? 1 : 0;
+	uint8_t pc  = (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_SET) ? 1 : 0;
+	char line[20];
+
+	if(key & KEY_PB11) cnt_pb11++;
+	if(key & KEY_PC13) cnt_pc13++;
+	if(key) last_key = key;
+
+	if(HAL_GetTick() - tick < 200) return;
+	tick = HAL_GetTick();
+
+	OLED_ClearRAM();
+	OLED_ShowStr(0, 0,  (uint8_t *)"KEY TEST", 2);
+	snprintf(line, sizeof(line), "PB11:%d C:%04lu", pb, (unsigned long)cnt_pb11);
+	OLED_ShowStr(0, 16, (uint8_t *)line, 2);
+	snprintf(line, sizeof(line), "PC13:%d C:%04lu", pc, (unsigned long)cnt_pc13);
+	OLED_ShowStr(0, 32, (uint8_t *)line, 2);
+	snprintf(line, sizeof(line), "KEY:0x%02X", last_key);
+	OLED_ShowStr(0, 48, (uint8_t *)line, 2);
+	OLED_RefreshRAM();
+}
+#endif
 
 /* USER CODE END 0 */
 
@@ -145,6 +183,10 @@ int main(void)
     //10ms调度标志由SysTick置位,闭环任务在此执行
    if(g_control_flag)
 	{
+#if MAIN_KEY_TEST
+		g_control_flag = 0;
+		Main_KeyTest();		//按键测试:只刷OLED,不跑菜单与电机控制
+#else
 		IMU_Accel acc;
 		g_control_flag = 0;
 		Main_UartShow();
@@ -160,6 +202,7 @@ int main(void)
 			Task_Task();
 			Control_Task();
 		}
+#endif
 	}
 }
   /* USER CODE END 3 */
