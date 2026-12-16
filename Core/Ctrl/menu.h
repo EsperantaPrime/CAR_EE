@@ -10,6 +10,8 @@
 #define MENU_PAGE_UART		2	//串口消息
 #define MENU_PAGE_GRAY		3	//灰度数据
 #define MENU_PAGE_SET		4	//系统设置
+#define MENU_PAGE_TIME		5	//时间设置
+#define MENU_PAGE_LANG		6	//语言选择
 
 void Menu_Init(void);
 void Menu_Task(void);

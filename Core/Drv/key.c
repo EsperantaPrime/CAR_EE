@@ -19,6 +19,7 @@ static uint8_t Key_ReadState(GPIO_TypeDef *port,uint16_t pin)
 
 void Key_Init(void)
 {
+	HAL_Delay(50);		//上电等电平稳定,避免把上电瞬间低电平记成空闲态
 	g_key1.state = Key_ReadState(GPIOB,GPIO_PIN_11);
 	g_key1.last_state = g_key1.state;
 	g_key1.count = 0;

@@ -7,6 +7,7 @@
 #define MENU_ROW		16		//每项16行,字库只有16x16一种字号
 #define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
 #define MENU_SET_CNT	3		//系统设置项数
+#define MENU_LANG_CNT	3		//语言选择项数(Chinese/English/返回)
 #define MENU_LIVE_MS	200		//实时页面刷新间隔ms
 #define MENU_TITLE_H	16		//标题占16行
 #define MENU_ROWS		3		//标题下可显示3项
@@ -43,6 +44,13 @@ static uint8_t *const g_set_menu[MENU_SET_CNT] =
 	(uint8_t *)"> 返回",
 };
 
+static uint8_t *const g_lang_menu[MENU_LANG_CNT] =
+{
+	(uint8_t *)"Chinese",
+	(uint8_t *)"English",
+	(uint8_t *)"> 返回",
+};
+
 static uint8_t g_page;			//当前页面
 static uint8_t g_cursor;		//主菜单1..4,设置页0..2
 static uint8_t g_dirty;			//1=需要重画
@@ -56,6 +64,7 @@ static uint8_t g_uart1[17] = "\0";
 //IMU加速度占位值,以后由imu.c替换
 static int16_t g_acc;
 static float g_yaw;			//相对航向角
+static uint8_t g_lang;			//语言选择:0=Chinese,1=English
 
 //整行反白:16像素正好两页,按整字节取反
 static void Menu_InvertRow(uint8_t y)
@@ -169,6 +178,53 @@ static void Menu_DrawSet(void)
 	OLED_RefreshRAM();
 }
 
+
+//时间设置页:统计开机时长 时:分:秒
+static void Menu_DrawTime(void)
+{
+	uint8_t buf[12];
+	uint32_t sec = HAL_GetTick()/1000;
+	uint32_t h = sec/3600;
+	uint8_t m = (uint8_t)((sec%3600)/60);
+	uint8_t s = (uint8_t)(sec%60);
+	uint8_t n=0;
+
+	if(h>99) h=99;
+	buf[n++]=(uint8_t)('0'+h/10);
+	buf[n++]=(uint8_t)('0'+h%10);
+	buf[n++]=':';
+	buf[n++]=(uint8_t)('0'+m/10);
+	buf[n++]=(uint8_t)('0'+m%10);
+	buf[n++]=':';
+	buf[n++]=(uint8_t)('0'+s/10);
+	buf[n++]=(uint8_t)('0'+s%10);
+	buf[n]='\0';
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"时间设置");
+	OLED_ShowChinese(0,16,(uint8_t *)"开机时间");
+	OLED_ShowStr(0,32,buf,2);
+	OLED_ShowChinese(0,48,g_set_menu[2]);	//> 返回
+	OLED_RefreshRAM();
+}
+
+//语言选择页:Chinese/English选项骨架,选中后记下语言,暂不折算全部菜单文字
+static void Menu_DrawLang(void)
+{
+	uint8_t i,y;
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"语言选择");
+	for(i=0;i<MENU_LANG_CNT;i++)
+	{
+		y = (uint8_t)(MENU_TITLE_H+i*MENU_ROW);
+		if(i<MENU_LANG_CNT-1) OLED_ShowStr(0,(int16_t)y,g_lang_menu[i],2);
+		else OLED_ShowChinese(0,(int16_t)y,g_lang_menu[i]);
+		if(i==g_cursor) Menu_InvertRow(y);
+	}
+	OLED_RefreshRAM();
+}
+
 //按页面分发
 static void Menu_Draw(void)
 {
@@ -189,6 +245,12 @@ static void Menu_Draw(void)
 		case MENU_PAGE_SET: 
 			Menu_DrawSet(); 
 			break;
+		case MENU_PAGE_TIME:
+			Menu_DrawTime();
+			break;
+		case MENU_PAGE_LANG:
+			Menu_DrawLang();
+			break;
 	}
 }
 
@@ -204,6 +266,11 @@ static void Menu_Next(void)
 	{
 		g_cursor++;
 		if(g_cursor>=MENU_SET_CNT) g_cursor=0;
+	}
+	else if(g_page==MENU_PAGE_LANG)
+	{
+		g_cursor++;
+		if(g_cursor>=MENU_LANG_CNT) g_cursor=0;
 	}
 }
 
@@ -221,8 +288,20 @@ static void Menu_Enter(void)
 			break;
 
 		case MENU_PAGE_SET:
-			if(g_cursor==2) g_page=MENU_PAGE_MAIN;
-			g_cursor=1;							//回主菜单选中第1项
+			if(g_cursor==0){ g_page=MENU_PAGE_TIME; g_cursor=0; }
+			else if(g_cursor==1){ g_page=MENU_PAGE_LANG; g_cursor=g_lang; }
+			else { g_page=MENU_PAGE_MAIN; g_cursor=1; }
+			break;
+
+		case MENU_PAGE_TIME:
+			g_page=MENU_PAGE_SET;
+			g_cursor=0;
+			break;
+
+		case MENU_PAGE_LANG:
+			if(g_cursor<2) g_lang=g_cursor;
+			g_page=MENU_PAGE_SET;
+			g_cursor=1;
 			break;
 
 		default:								//数据页一律回主菜单
@@ -252,7 +331,7 @@ void Menu_Task(void)
 	if(key & KEY_PC13){ Menu_Enter(); g_dirty=1; }
 
 	//IMU和灰度页需要定时刷新数据
-	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY)
+	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY || g_page==MENU_PAGE_TIME)
 	{
 		now = HAL_GetTick();
 		if((now-g_live_tick)>=MENU_LIVE_MS)
