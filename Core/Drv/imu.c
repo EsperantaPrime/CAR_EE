@@ -20,8 +20,6 @@ static const uint8_t s_unlock[5] = {0x55,0xAA,0x13,0x8E,0x5F};
 static const uint8_t s_rate100[5] = {0x55,0xAA,0x02,0x09,0x00};
 //配置命令:保存
 static const uint8_t s_save[5] = {0x55,0xAA,0x00,0x00,0x00};
-//配置命令:陀螺零偏校准(BIAS_CAL)
-static const uint8_t s_bias_cal[5] = {0x55,0xAA,0x0A,0x01,0x00};
 
 //串口2发5字节命令,结构仿厂家例程SART2_SendBytes
 static void IMU_SendCmd(uint8_t *cmd)
@@ -124,8 +122,6 @@ void IMU_Init(void)
 	HAL_Delay(100);
 	IMU_SendCmd((uint8_t *)s_rate100);
 	HAL_Delay(100);
-	IMU_SendCmd((uint8_t *)s_bias_cal);	//陀螺零偏校准,模块须静止约6秒
-	HAL_Delay(6000);
 	IMU_SendCmd((uint8_t *)s_save);
 
 	__HAL_UART_ENABLE_IT(&huart2,UART_IT_RXNE);

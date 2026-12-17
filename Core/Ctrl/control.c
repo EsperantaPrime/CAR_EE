@@ -15,11 +15,9 @@
 #include <stdlib.h>
 
 #define ANGLE_LIMIT     10	
-//速度环单测开关:1=屏蔽角度/循迹差速,只验证速度环;0=正常双环
-#define SPEED_ONLY_TEST	1
 
 //角度环参数
-Param_t g_param = {0.4f,100.0f, 30.0f,3.0f,0.0f};	//默认值(速度环Kd=0:编码器计数噪声大,微分会把PWM打飞)
+Param_t g_param = {0.4f,100.0f, 30.0f,3.0f,5.0f};	//默认值
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 
 
@@ -41,17 +39,6 @@ static int16_t g_target_left = 0;
 static int16_t g_target_right = 0;
 static int16_t g_actual_left = 0;
 static int16_t g_actual_right = 0;
-//速度反馈滑动窗:最近10拍(100ms)脉冲累计,数值与目标同尺度(0.1脉冲/10ms),压量化噪声
-#define SPEED_WIN	10
-static int16_t s_win_l[SPEED_WIN];
-static int16_t s_win_r[SPEED_WIN];
-static uint8_t s_win_idx = 0;
-static int16_t s_win_sum_l = 0;
-static int16_t s_win_sum_r = 0;
-static int16_t g_pwm_left = 0;		//最近一次速度环PWM输出,调试显示用
-static int16_t g_pwm_right = 0;
-static int16_t g_pid_target_left = 0;	//本周期真正送PID的目标(含差速修正),调试显示用
-static int16_t g_pid_target_right = 0;
 
 
 //角度环:输出左右轮差速量,单位脉冲/10ms
@@ -78,9 +65,8 @@ void Control_Init(void)
 	Key_Init();
 	//位置式PID参数,实车需标定
 	//默认Kp=30,Ki=3,Kd=5,输出限幅±999对应PWM占空比,实车可VOFA在线改
-	//速度环先只留PI:Kp=30,Ki=3,Kd=0(计数分辨率粗,微分项会放大噪声)
-	PID_Init(&g_pid_left,30.0f,3.0f,0.0f,0.0f,-999.0f,999.0f);
-	PID_Init(&g_pid_right,30.0f,3.0f,0.0f,0.0f,-999.0f,999.0f);
+	PID_Init(&g_pid_left,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
+	PID_Init(&g_pid_right,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
 	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
@@ -102,7 +88,7 @@ void Control_Init(void)
 //10ms周期任务:读传感器->算循迹修正->读编码器->PID->写电机
 void Control_Task(void)
 {
-	int16_t cnt_left,cnt_right,raw_left,raw_right;
+	int16_t cnt_left,cnt_right;
 	int16_t correct,offset;
 	int16_t target_left,target_right;
 	float pwm_left,pwm_right;
@@ -113,47 +99,22 @@ void Control_Task(void)
 	//丢线=直线段用角度环,压线=弧段用循迹环,二者互斥
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
-#if SPEED_ONLY_TEST
-	offset = 0;		//单测速度环:屏蔽角度/循迹差速
-	correct = 0;
-#endif
 
 	//差速叠加:左减右加(角度),左加右减(循迹)
 	target_left  = g_target_left  - offset + correct;
 	target_right = g_target_right + offset - correct;
 
-	//基准速度为0(未发车/停车):不给差速修正,防上电被角度/循迹带出满速
-	if(g_target_left == 0 && g_target_right == 0)
-	{
-		target_left = 0;
-		target_right = 0;
-	}
-
 	//H题只能前进:目标钳到非负,防满偏时一侧倒转
 	if(target_left < 0) target_left = 0;
 	if(target_right < 0) target_right = 0;
 
-	g_pid_target_left  = target_left;	//存下来供OLED调试显示
-	g_pid_target_right = target_right;
-
-	//编码器脉冲粗(1~3脉冲/10ms),10拍滑窗累计:1脉冲/10ms等价10计数,目标15/20同尺度
-	raw_left  = Encoder_ReadClear(left);
-	raw_right = Encoder_ReadClear(right);
-	s_win_sum_l += raw_left  - s_win_l[s_win_idx];
-	s_win_sum_r += raw_right - s_win_r[s_win_idx];
-	s_win_l[s_win_idx] = raw_left;
-	s_win_r[s_win_idx] = raw_right;
-	s_win_idx++;
-	if(s_win_idx >= SPEED_WIN) s_win_idx = 0;
-	cnt_left  = s_win_sum_l;
-	cnt_right = s_win_sum_r;
+	cnt_left  = Encoder_ReadClear(left);
+	cnt_right = Encoder_ReadClear(right);
 	g_actual_left  = cnt_left;
 	g_actual_right = cnt_right;	//存本周期实测速度供VOFA读
 
 	pwm_left  = PID_Calc(&g_pid_left, (float)target_left, (float)cnt_left, CONTROL_PERIOD);
 	pwm_right = PID_Calc(&g_pid_right,(float)target_right,(float)cnt_right,CONTROL_PERIOD);
-	g_pwm_left  = (int16_t)pwm_left;	//存下来供OLED调试显示
-	g_pwm_right = (int16_t)pwm_right;
 
 	Motor_SetPWM((int16_t)pwm_left,(int16_t)pwm_right);
 }
@@ -252,24 +213,4 @@ int16_t Control_GetActualRight(void)
 float Control_GetAngleTarget(void)
 {
 	return target_angle_target;
-}
-
-//调试用:读左右轮本周期送PID的目标速度
-int16_t Control_GetPidTargetLeft(void)
-{
-	return g_pid_target_left;
-}
-int16_t Control_GetPidTargetRight(void)
-{
-	return g_pid_target_right;
-}
-
-//调试用:读左右轮最近一次速度环PWM输出
-int16_t Control_GetPwmLeft(void)
-{
-	return g_pwm_left;
-}
-int16_t Control_GetPwmRight(void)
-{
-	return g_pwm_right;
 }
