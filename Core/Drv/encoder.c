@@ -26,5 +26,5 @@ int16_t Encoder_ReadClear(Motor_Channel ch)
 		cnt = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
 		__HAL_TIM_SET_COUNTER(&htim3,0);
 	}
-	return cnt;
+	return (int16_t)(-cnt);	//实测正PWM前进时计数为负,取反让实测速度与前进同号
 }

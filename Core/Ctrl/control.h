@@ -44,5 +44,11 @@ int16_t Control_GetTargetRight(void);
 //调试用:读左右轮本周期实测速度
 int16_t Control_GetActualLeft(void);
 int16_t Control_GetActualRight(void);
+//调试用:读左右轮本周期送PID的目标速度(含差速修正)
+int16_t Control_GetPidTargetLeft(void);
+int16_t Control_GetPidTargetRight(void);
+//调试用:读左右轮最近一次速度环PWM输出
+int16_t Control_GetPwmLeft(void);
+int16_t Control_GetPwmRight(void);
 
 #endif

@@ -42,7 +42,6 @@ void Task_Task(void)
 	switch(act_state)
 	{
 		case TASK_IDLE:
-			//延时到就自动发车,这一拍仍给0速
 			if(HAL_GetTick()-start_ms >= 1000) act_state = TASK_RUN;
 			Control_SetTarget(0,0);
 			break;
@@ -56,18 +55,18 @@ void Task_Task(void)
 				last_flag = flag;
 				switch(flag%4)
 				{
-					case 1:	//直冲:40度,正常角度环
+					case 1:	//直冲:40度
 						Control_SetAngle(TASK_ANGLE_A);
 						Control_SetAngleEnable(0);
 						break;
-					case 2:	//调整:目标-30度,使能交给下面每拍判断
+					case 2:	//调整:目标-30度
 						Control_SetAngle(TASK_ANGLE_B);
 						break;
 					case 3:	//直冲:140度,正常角度环
 						Control_SetAngle(TASK_ANGLE_C);
 						Control_SetAngleEnable(0);
 						break;
-					case 0:	//调整:目标-150度,使能交给下面每拍判断
+					case 0:	//调整:目标-150度
 						Control_SetAngle(TASK_ANGLE_D);
 						break;
 					default:
