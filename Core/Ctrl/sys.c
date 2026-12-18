@@ -37,13 +37,25 @@ static void SysTask_Menu(void)
 	Menu_Task();
 }
 
-//10ms:主菜单页才跑闭环(任务状态机 + 控制)
+static uint8_t s_paused = 0;	//1=已切离主菜单并停车
+
+//10ms:主菜单页跑闭环(剧本+控制);切入子菜单立即停车,回主菜单重新待机1s后发车
 static void SysTask_Run(void)
 {
 	if(Menu_GetPage() == MENU_PAGE_MAIN)
 	{
+		if(s_paused)
+		{
+			s_paused = 0;
+			Task_Init();		//回到待机,1s后重新取Yaw零位并发车
+		}
 		Task_Task();
 		Control_Task();
+	}
+	else if(s_paused == 0)
+	{
+		s_paused = 1;
+		Control_Stop();			//进子菜单立刻刹车,防止PWM保持上一拍跑飞
 	}
 }
 

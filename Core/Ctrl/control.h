@@ -34,6 +34,8 @@ void Control_SetTarget(int16_t left,int16_t right);
 void Control_SetAngle(float target);
 //角度环强制使能:1=无条件启用,0=按丢线/压线自动判断
 void Control_SetAngleEnable(uint8_t enable);
+//停车/暂停:清速度环PID状态、清编码器残留计数并刹车
+void Control_Stop(void);
 //航向取零:以当前Yaw为0度,并复位角度环微分基准
 void Control_SetYawZero(void);
 //读相对航向角:Yaw减零位,回绕到(-135,225]度

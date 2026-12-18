@@ -134,6 +134,18 @@ void Control_SetAngleEnable(uint8_t enable)
 	angle_enable_flag = enable;
 }
 
+//停车/暂停:清速度环PID状态、清编码器残留计数并刹车
+void Control_Stop(void)
+{
+	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	g_target_left = 0;
+	g_target_right = 0;
+	(void)Encoder_ReadClear(left);		//丢掉暂停期间残留的计数
+	(void)Encoder_ReadClear(right);
+	Motor_SetPWM(0,0);
+}
+
 //航向取零:把当前Yaw记为零位,并清角度环微分基准
 void Control_SetYawZero(void)
 {
