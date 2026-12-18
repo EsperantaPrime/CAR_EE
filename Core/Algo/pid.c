@@ -4,45 +4,33 @@
 #include <stddef.h>
 
 //PID初始化：装入参数和上下限
-void PID_Init(PID *pid, float Kp, float Ki, float Kd, float K2, float out_min, float out_max)
+void PID_Init(PID *pid, float Kp, float Ki, float Kd, float out_min, float out_max)
 {
     pid->Kp = Kp;
     pid->Ki = Ki;
     pid->Kd = Kd;
-	pid->K2 = K2;		//二次项系数
 
+    pid->last_err = 0.0f;			//上次误差清零
+	pid->last_err2 = 0.0f;			//上上次误差清零
+    pid->output = 0.0f;				//输出清零
+	pid->dead_zone = 0.0f;			//死区清零
 
-    pid->integral_sum = 0.0f;		//积分清零
-    pid->last_err = 0.0f;				//上次误差清零
-    pid->last_actual = 0.0f;		//上次测量值清零
-    pid->output = 0.0f;					//输出清零
-	pid->dead_zone = 0.0f;		//死区清零
-	pid->differential = 0.0f;	//微分清零
-	
-    pid->out_min = out_min;		//输出下限
-    pid->out_max = out_max;		//输出上限
-	
-	pid->integral_min = out_min;	//积分下限
-    pid->integral_max = out_max;	//积分上限
-	
+    pid->out_min = out_min;			//输出下限
+    pid->out_max = out_max;			//输出上限
 }
 
-
-
-//单独改PID四个参数
-void PID_SetParameter(PID *pid,float Kp, float Ki, float Kd,float K2)
-{	
+//单独改PID三个参数
+void PID_SetParameter(PID *pid,float Kp, float Ki, float Kd)
+{
 	pid->Kp = Kp;
     pid->Ki = Ki;
     pid->Kd = Kd;
-	pid->K2 = K2;
 }
 
-
-// PID 计算
+// PID 计算(增量式):输出 = 上拍输出 + Δu,限幅后直接给PWM
 float PID_Calc(PID *pid, float target, float actual, float period)
 {
-    float error, derivative, candidate, output;
+    float error,du, output;
 
     if (pid == NULL) return 0.0f;
     /* 非法 dt / 非有限误差直接拒算 */
@@ -53,34 +41,18 @@ float PID_Calc(PID *pid, float target, float actual, float period)
     if (!(error >= -100000.0f && error <= 100000.0f)) return 0.0f;
     if (fabsf(error) < pid->dead_zone) error = 0.0f;
 
-    //微分先行（对测量值求导）+ 一阶低通
-    derivative = -(actual - pid->last_actual) / period;
-    pid->differential = 0.7f * pid->differential + 0.3f * derivative;
+    //Δu = Kp(e-e') + Ki*e*dt + Kd*(e-2e'+e'')/dt
+    du = pid->Kp * (error - pid->last_err)
+       + pid->Ki * error * period
+       + pid->Kd * (error - 2.0f * pid->last_err + pid->last_err2) / period;
 
-    //换向清积分:积分量与误差反号,清掉旧方向残留
-    if (pid->integral_sum * error < 0.0f) pid->integral_sum = 0.0f;
-
-    candidate = pid->integral_sum + error * period;
-    if (candidate > pid->integral_max) candidate = pid->integral_max;
-    if (candidate < pid->integral_min) candidate = pid->integral_min;
-
-    output = pid->Kp * error
-           + pid->Ki * candidate
-           + pid->Kd * pid->differential
-		   + pid->K2 * error * fabsf(error);	;
-
-    if (!((output > pid->out_max && error > 0.0f) ||
-          (output < pid->out_min && error < 0.0f)))
-    {
-        pid->integral_sum = candidate;
-    }
-
+	output = pid->output + du;
     if (output > pid->out_max) output = pid->out_max;
     if (output < pid->out_min) output = pid->out_min;
 
     pid->output = output;
+	pid->last_err2 = pid->last_err;	//先挪旧值,再更新本拍误差
     pid->last_err = error;
-    pid->last_actual = actual;
 
     return pid->output;
-}		
+}

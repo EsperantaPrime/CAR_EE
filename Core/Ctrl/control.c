@@ -17,8 +17,9 @@
 #define ANGLE_LIMIT     10	
 
 //角度环参数
-Param_t g_param = {0.4f,100.0f, 30.0f,3.0f,5.0f};	//默认值
+Param_t g_param = {0.4f,100.0f, 5.0f,2.0f,0.0f};	//默认值(速度环已空载标定:5/2/0)
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
+#define PARAM_FLAG	0xA6	//参数有效标志,换值使旧EEPROM里的旧PID参数作废
 
 
 //左右轮PID实例
@@ -61,10 +62,10 @@ static int16_t Angle_GetOffset(void)
 void Control_Init(void)
 {
 	Key_Init();
-	//位置式PID参数,实车需标定
-	//默认Kp=30,Ki=3,Kd=5,输出限幅±999对应PWM占空比,实车可VOFA在线改
-	PID_Init(&g_pid_left,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
-	PID_Init(&g_pid_right,30.0f,3.0f,5.0f,0.0f,-999.0f,999.0f);
+	//位置式PID参数,速度环已空载标定:Kp=5,Ki=2,Kd=0
+	//输出下限0只前进不倒转,上限999
+	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,0.0f,999.0f);
+	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,0.0f,999.0f);
 	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
@@ -150,23 +151,23 @@ float Control_GetYaw(void)
 	return y;
 }
 
-//上电加载:从EEPROM读5个float,首字节非0xA5则用默认值
+//上电加载:从EEPROM读5个float,首字节非PARAM_FLAG则用默认值
 //放在Control_Init()里,PID_Init之后调用
 void Param_Load(void)
 {
 	uint8_t flag;
 	if(AT24C02_ReadOneByte(PARAM_ADDR,&flag) != HAL_OK) return;
-	if(flag != 0xA5) return;	//空片或无效,保留默认值
+	if(flag != PARAM_FLAG) return;	//空片或无效,保留默认值
 	AT24C02_ReadByte(PARAM_ADDR+1,(uint8_t *)&g_param,sizeof(Param_t));
 	//把读回的速度参数推进两个PID实例
-	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
-	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd);
+	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd);
 }
 
 //保存到EEPROM:先写有效标志,再连续写5个float
 void Param_Save(void)
 {
-	uint8_t flag = 0xA5;
+	uint8_t flag = PARAM_FLAG;
 	AT24C02_WriteOneByte(PARAM_ADDR,flag);
 	HAL_Delay(5);
 	AT24C02_WriteLongData(PARAM_ADDR+1,(uint8_t *)&g_param,sizeof(Param_t));
@@ -194,8 +195,8 @@ uint8_t Control_ParseParam(char *line)
 	else return 0;
 
 	//速度参数改了要同步进两个PID实例才生效
-	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
-	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f);
+	PID_SetParameter(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd);
+	PID_SetParameter(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd);
 	Param_Save();
 	return 1;
 }
