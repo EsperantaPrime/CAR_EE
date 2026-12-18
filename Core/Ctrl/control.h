@@ -16,6 +16,7 @@ typedef struct
 } Param_t;
 
 extern Param_t g_param;
+#define PARAM_FLAG	0xA6	//EEPROM参数有效标志,换值使旧参数作废
 //上电加载/掉电保存参数
 void Param_Load(void);
 void Param_Save(void);

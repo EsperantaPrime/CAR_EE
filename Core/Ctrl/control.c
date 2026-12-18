@@ -19,7 +19,6 @@
 //角度环参数
 Param_t g_param = {0.4f,100.0f, 5.0f,2.0f,0.0f};	//默认值(速度环已空载标定:5/2/0)
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
-#define PARAM_FLAG	0xA6	//参数有效标志,换值使旧EEPROM里的旧PID参数作废
 
 
 //左右轮PID实例

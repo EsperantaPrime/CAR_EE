@@ -3,7 +3,7 @@
 <title>Static Call Graph - [HAL_Study_7_EE\HAL_Study_7_EE.axf]</title></head>
 <body><HR>
 <H1>Static Call Graph for image HAL_Study_7_EE\HAL_Study_7_EE.axf</H1><HR>
-<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060528: Last Updated: Fri Dec 18 12:18:39 2026
+<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060528: Last Updated: Fri Dec 18 20:36:05 2026
 <BR><P>
 <H3>Maximum Stack Usage =        588 bytes + Unknown(Functions without stacksize, Cycles, Untraceable Function Pointers)</H3><H3>
 Call chain for Maximum Stack Depth:</H3>
@@ -647,8 +647,8 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[88]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Param_Load
 </UL>
 
-<P><STRONG><a name="[79]"></a>AT24C02_WriteLongData</STRONG> (Thumb, 144 bytes, Stack size 48 bytes, eeprom.o(i.AT24C02_WriteLongData))
-<BR><BR>[Stack]<UL><LI>Max Depth = 176<LI>Call Chain = AT24C02_WriteLongData &rArr; HAL_I2C_Mem_Write &rArr; I2C_RequestMemoryWrite &rArr; I2C_WaitOnMasterAddressFlagUntilTimeout
+<P><STRONG><a name="[79]"></a>AT24C02_WriteLongData</STRONG> (Thumb, 102 bytes, Stack size 40 bytes, eeprom.o(i.AT24C02_WriteLongData))
+<BR><BR>[Stack]<UL><LI>Max Depth = 168<LI>Call Chain = AT24C02_WriteLongData &rArr; HAL_I2C_Mem_Write &rArr; I2C_RequestMemoryWrite &rArr; I2C_WaitOnMasterAddressFlagUntilTimeout
 </UL>
 <BR>[Calls]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 <LI><a href="#[7a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_I2C_Mem_Write
@@ -1425,7 +1425,7 @@ Global Symbols
 </UL>
 
 <P><STRONG><a name="[93]"></a>Param_Save</STRONG> (Thumb, 30 bytes, Stack size 8 bytes, control.o(i.Param_Save))
-<BR><BR>[Stack]<UL><LI>Max Depth = 184<LI>Call Chain = Param_Save &rArr; AT24C02_WriteLongData &rArr; HAL_I2C_Mem_Write &rArr; I2C_RequestMemoryWrite &rArr; I2C_WaitOnMasterAddressFlagUntilTimeout
+<BR><BR>[Stack]<UL><LI>Max Depth = 176<LI>Call Chain = Param_Save &rArr; AT24C02_WriteLongData &rArr; HAL_I2C_Mem_Write &rArr; I2C_RequestMemoryWrite &rArr; I2C_WaitOnMasterAddressFlagUntilTimeout
 </UL>
 <BR>[Calls]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;AT24C02_WriteOneByte
