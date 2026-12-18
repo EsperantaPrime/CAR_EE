@@ -2,8 +2,6 @@
 #include "main.h"
 #include "usart.h"
 #include "serial.h"
-#include <stdio.h>
-#include <stdarg.h>
 
 char Serial_RxPacket[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];
 volatile uint8_t Serial_RxCount = 0;
@@ -75,17 +73,6 @@ void Serial_SendString(char *String)
 }
 
 
-
-//不用printf重定向时的格式化发送,用snprintf防溢出
-void Serial_Printf(char *format,...)
-{
-	char String[100];
-	va_list arg;
-	va_start(arg,format);
-	vsnprintf(String,sizeof(String),format,arg);
-	va_end(arg);
-	Serial_SendString(String);
-}
 
 //主循环取一行,有则返1并写入buf,buf至少SERIAL_ROW_LENGTH字节
 uint8_t Serial_GetPacket(char *buf)

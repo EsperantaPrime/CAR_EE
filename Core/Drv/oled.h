@@ -10,15 +10,6 @@
 #define SCREEN_COLUMN		128
 #define SCREEN_ROW		64
 
-//滚动方向
-#define LEFT	0x27
-#define RIGHT	0x26
-#define UP		0x29
-#define DOWM	0x2A
-//反色模式
-#define ON		0xA7
-#define OFF		0xA6
-
 //显存缓冲,8页x128列
 extern uint8_t ScreenBuffer[SCREEN_PAGE_NUM][SCREEN_COLUMN];
 

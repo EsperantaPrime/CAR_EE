@@ -10,7 +10,6 @@
 #define AT24C02_PAGE_SIZE 		8
 #define AT24C02_BYTES 			(uint16_t)256
 #define AT24C02_TIMEOUT			200
-#define AT24C02_TRIALS			10
 #define AT24C02_ADDRESS_SIZE	I2C_MEMADD_SIZE_8BIT 		
 
 HAL_StatusTypeDef AT24C02_WriteOneByte(uint16_t MemAddress, uint8_t Data);

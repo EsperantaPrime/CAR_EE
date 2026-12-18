@@ -79,11 +79,11 @@ void Task_Task(void)
 			switch(flag%4)
 			{
 				case 2:
-					yaw = IMU_GetYaw();
+					yaw = Yaw();
 					Control_SetAngleEnable(yaw > TASK_ANGLE_B ? 1 : 0);
 					break;
 				case 0:
-					yaw = IMU_GetYaw();
+					yaw = Yaw();
 					Control_SetAngleEnable(yaw > TASK_ANGLE_D ? 1 : 0);
 					break;
 				default:

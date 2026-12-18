@@ -825,11 +825,6 @@
               <FileType>1</FileType>
               <FilePath>../Core/Algo/pid.c</FilePath>
             </File>
-            <File>
-              <FileName>filter.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Core/Algo/filter.c</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
@@ -864,11 +859,6 @@
               <FileName>sensor.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Drv/sensor.c</FilePath>
-            </File>
-            <File>
-              <FileName>board.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Core/Drv/board.c</FilePath>
             </File>
             <File>
               <FileName>imu.c</FileName>

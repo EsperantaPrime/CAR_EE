@@ -30,11 +30,6 @@ static const int16_t k_sensor_pos[SENSOR_COUNT] =
 	500,1500,2500,3500,4500,5500
 };
 
-void Sensor_Init(void)
-{
-	//接口初始化在main.c中完成,此处不再重复
-}
-
 //读取12路并计算加权位置
 void Sensor_Read(Sensor_Data *data)
 {

@@ -43,7 +43,7 @@ static int16_t Angle_GetOffset(void)
 {
 	float bias,rate,out;
 
-	bias = target_angle_target - IMU_GetYaw();       //角度误差
+	bias = target_angle_target - Yaw();       //角度误差
 	if(bias < -180.0f) bias += 360.0f;          //跨0修正
 	if(bias > 180.0f) bias -= 360.0f;
 
@@ -72,9 +72,6 @@ void Control_Init(void)
 
 	//启动两路编码器计数
 	Encoder_Init();
-
-	//初始化12路红外,未初始化时读到的电平无效
-	Sensor_Init();
 
 	//OLED初始化后直接进入菜单,由菜单负责刷屏
 	OLED_Init();

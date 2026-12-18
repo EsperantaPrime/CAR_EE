@@ -10,9 +10,7 @@
 typedef enum
 {
 	SYS_STA_INIT = 0,		//初始化
-	SYS_STA_DEBUG,			//调试:考核演示(12路灰度+编码器->OLED)
-	SYS_STA_RUN,			//运行:H题正式跑
-	SYS_STA_STOP,			//停止:刹车
+	SYS_STA_RUN,			//运行:H题完整功能
 	// --------
 	SYS_STA_MAX_NUM			//状态机最大状态数
 } SYS_FLAG_STA_E;
@@ -31,7 +29,7 @@ typedef struct
 
 /* =============================系统函数============================= */
 void SysInit(void);				//系统初始化(状态机+应用模块)
-void SysRun(void);				//切到上电状态并开始任务调度(不返回)
+void SysRun(void);				//切到运行状态并开始任务调度(不返回)
 void TaskTimeSliceManage(void);	//1ms时基:SysTick里对当前状态任务倒计时
 
 #endif /* __SYS_H */

@@ -18,7 +18,6 @@ typedef struct
 	uint8_t present;   //1=¼ì²âµ½ºÚÏß
 } Sensor_Data;
 
-void Sensor_Init(void);
 void Sensor_Read(Sensor_Data *data);
 
 #endif

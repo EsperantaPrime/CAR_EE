@@ -9,11 +9,9 @@ typedef enum
 {
 	TASK_IDLE,		//待机,电机不动
 	TASK_RUN,		//运行中,按路段给速度
-	TASK_STOP,		//停车,电机不动
 } TaskState_t;
 
 void Task_Init(void);
-void Task_Start(void);
 void Task_Task(void);				//10ms周期调度
 
 #endif
