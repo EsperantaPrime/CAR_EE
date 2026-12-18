@@ -21,14 +21,14 @@ void OLED_ClearRAM(void)
 		for(n=0;n<128;n++)
 			ScreenBuffer[m][n]=0x00;
 }
-//刷屏:整屏1024字节,禁止在10ms控制周期内调用
+//刷屏:整屏1024字节,按页一次连写128字节(逐字节写一屏要100ms+,连写约25ms)
 void OLED_RefreshRAM(void)
 {
-	uint8_t m,n;
+	uint8_t m;
 	for(m=0;m<8;m++)
 	{
 		WriteCmd(0xb0+m);WriteCmd(0x00);WriteCmd(0x10);
-		for(n=0;n<128;n++) WriteDat(ScreenBuffer[m][n]);
+		HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[m][0],SCREEN_COLUMN,50);
 	}
 }
 //初始化SSD1306

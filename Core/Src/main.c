@@ -26,6 +26,10 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "sys.h"	//任务调度入口:状态机+任务表
+#include "oled.h"	//OLED显示(电机测试)
+#include "encoder.h"	//编码器
+#include "motor.h"	//电机
+#include "pid.h"	//速度环PID
 
 
 /* USER CODE END Includes */
@@ -60,6 +64,96 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 //原串口/VOFA等函数迁移到 Core/Ctrl/sys.c 的任务里,由 SysRun() 调度
+//---- 电机闭环测试临时代码:10ms速度环+OLED实时显示,标定完恢复SysInit/SysRun ----
+#define TEST_TGT_L		20		//左轮目标速度,脉冲/10ms
+#define TEST_TGT_R		20		//右轮目标速度,脉冲/10ms
+#define TEST_KP			5.0f	//速度环Kp
+#define TEST_KI			2.0f	//速度环Ki
+#define TEST_KD			0.0f	//速度环Kd(编码器计数噪声大,先用0)
+#define TEST_PWM_MAX	300		//输出限幅,防满速
+#define TEST_PERIOD		0.01f	//控制周期,与10ms一致
+#define TEST_SHOW_MS	300		//OLED刷新周期ms
+
+static PID g_test_pid_l;			//左轮PID
+static PID g_test_pid_r;			//右轮PID
+static int16_t g_test_act_l = 0;	//左轮实测,脉冲/10ms
+static int16_t g_test_act_r = 0;	//右轮实测,脉冲/10ms
+static int16_t g_test_pwm_l = 0;	//左轮PID输出
+static int16_t g_test_pwm_r = 0;	//右轮PID输出
+
+//有符号整数转字符(不用printf,省flash)
+static char *Dbg_PutInt(char *p,int32_t v)
+{
+	char tmp[11];
+	uint8_t n = 0;
+	uint32_t u;
+
+	if(v < 0){ *p++='-'; u = (uint32_t)(-v); }
+	else u = (uint32_t)v;
+	do
+	{
+		tmp[n++] = (char)('0' + u%10);
+		u /= 10;
+	}while(u);
+	while(n > 0) *p++ = tmp[--n];
+	return p;
+}
+
+static char *Dbg_PutStr(char *p,const char *s)
+{
+	while(*s) *p++ = *s++;
+	return p;
+}
+
+//10ms一次:读编码器->PID->写PWM
+static void MotorTest_Step(void)
+{
+	float pwmL,pwmR;
+	int16_t cntL,cntR;
+
+	cntL = Encoder_ReadClear(left);		//左轮本拍脉冲(已取反,前进为正)
+	cntR = Encoder_ReadClear(right);	//右轮本拍脉冲
+	g_test_act_l = cntL;
+	g_test_act_r = cntR;
+
+	pwmL = PID_Calc(&g_test_pid_l,(float)TEST_TGT_L,(float)cntL,TEST_PERIOD);
+	pwmR = PID_Calc(&g_test_pid_r,(float)TEST_TGT_R,(float)cntR,TEST_PERIOD);
+	g_test_pwm_l = (int16_t)pwmL;
+	g_test_pwm_r = (int16_t)pwmR;
+
+	Motor_SetPWM(g_test_pwm_l,g_test_pwm_r);
+}
+
+//OLED显示:目标/实测/输出/误差,8x16四行
+static void MotorTest_Show(void)
+{
+	char buf[24];
+	char *p;
+
+	OLED_ClearRAM();
+
+	p=buf; p=Dbg_PutStr(p,"Tg ");
+	p=Dbg_PutInt(p,TEST_TGT_L); *p++=',';
+	p=Dbg_PutInt(p,TEST_TGT_R); *p='\0';
+	OLED_ShowStr(0,0,(uint8_t *)buf,2);
+
+	p=buf; p=Dbg_PutStr(p,"Act ");
+	p=Dbg_PutInt(p,g_test_act_l); *p++=',';
+	p=Dbg_PutInt(p,g_test_act_r); *p='\0';
+	OLED_ShowStr(0,16,(uint8_t *)buf,2);
+
+	p=buf; p=Dbg_PutStr(p,"Pwm ");
+	p=Dbg_PutInt(p,g_test_pwm_l); *p++=',';
+	p=Dbg_PutInt(p,g_test_pwm_r); *p='\0';
+	OLED_ShowStr(0,32,(uint8_t *)buf,2);
+
+	p=buf; p=Dbg_PutStr(p,"Er ");
+	p=Dbg_PutInt(p,(int32_t)TEST_TGT_L - g_test_act_l); *p++=',';
+	p=Dbg_PutInt(p,(int32_t)TEST_TGT_R - g_test_act_r); *p='\0';
+	OLED_ShowStr(0,48,(uint8_t *)buf,2);
+
+	OLED_RefreshRAM();
+}
 /* USER CODE END 0 */
 
 /**
@@ -70,6 +164,8 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+  uint32_t last_ctrl = 0;	//上次速度环时刻
+  uint32_t last_show = 0;	//上次刷屏时刻
 
   /* USER CODE END 1 */
 
@@ -98,7 +194,17 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  SysInit();	//状态机+模块初始化(Control/Serial/IMU/Task)
+  //SysInit();	//原完整功能入口暂时注释,电机闭环测试完恢复
+  OLED_Init();							//OLED初始化
+  HAL_TIM_PWM_Start(&htim4,TIM_CHANNEL_3);	//左轮PWM
+  HAL_TIM_PWM_Start(&htim4,TIM_CHANNEL_4);	//右轮PWM
+  Encoder_Init();						//启动两路编码器计数
+  PID_Init(&g_test_pid_l,TEST_KP,TEST_KI,TEST_KD,0.0f,0.0f,TEST_PWM_MAX);
+  PID_Init(&g_test_pid_r,TEST_KP,TEST_KI,TEST_KD,0.0f,0.0f,TEST_PWM_MAX);
+  Motor_SetPWM(0,0);					//上电先刹车
+  HAL_Delay(1000);						//刹车1s,给放稳小车的时间
+  last_ctrl = HAL_GetTick();
+  last_show = last_ctrl;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -108,7 +214,17 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    SysRun();		//进入任务调度:状态机+任务表(内部while(1)不返回)
+    //SysRun();	//原调度入口暂时注释,电机闭环测试完恢复
+    if(HAL_GetTick()-last_ctrl >= 10)	//10ms速度环节拍
+    {
+      last_ctrl = HAL_GetTick();
+      MotorTest_Step();
+    }
+    if(HAL_GetTick()-last_show >= TEST_SHOW_MS)	//300ms刷屏
+    {
+      last_show = HAL_GetTick();
+      MotorTest_Show();
+    }
   }
   /* USER CODE END 3 */
 }
