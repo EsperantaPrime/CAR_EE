@@ -3,7 +3,6 @@
 #include "control.h"
 #include "mode.h"
 #include "sensor.h"
-#include "imu.h"
 
 //直线段目标速度,单位:每10ms编码器脉冲数,实车标定
 #define TASK_SPEED_STRAIGHT	20
@@ -13,7 +12,7 @@
 #define TASK_ANGLE_A	40.0f		//余1直冲目标角
 #define TASK_ANGLE_B	-30.0f		//余2调整目标角
 #define TASK_ANGLE_C	140.0f		//余3直冲目标角
-#define TASK_ANGLE_D	-150.0f		//余0调整目标角,等价于210度
+#define TASK_ANGLE_D	210.0f		//余0调整目标角,210度
 
 static TaskState_t act_state;		//当前任务状态
 static uint32_t start_ms;		//上电计时基准
@@ -43,7 +42,11 @@ void Task_Task(void)
 	{
 		case TASK_IDLE:
 			//延时到就自动发车,这一拍仍给0速
-			if(HAL_GetTick()-start_ms >= 1000) act_state = TASK_RUN;
+			if(HAL_GetTick()-start_ms >= 1000)
+			{
+				Control_SetYawZero();	//发车瞬间取当前朝向为0度
+				act_state = TASK_RUN;
+			}
 			Control_SetTarget(0,0);
 			break;
 
@@ -67,7 +70,7 @@ void Task_Task(void)
 						Control_SetAngle(TASK_ANGLE_C);
 						Control_SetAngleEnable(0);
 						break;
-					case 0:	//调整:目标-150度,使能交给下面每拍判断
+					case 0:	//调整:目标210度,使能交给下面每拍判断
 						Control_SetAngle(TASK_ANGLE_D);
 						break;
 					default:
@@ -79,12 +82,12 @@ void Task_Task(void)
 			switch(flag%4)
 			{
 				case 2:
-					yaw = Yaw();
+					yaw = Control_GetYaw();
 					Control_SetAngleEnable(yaw > TASK_ANGLE_B ? 1 : 0);
 					break;
 				case 0:
-					yaw = Yaw();
-					Control_SetAngleEnable(yaw > TASK_ANGLE_D ? 1 : 0);
+					yaw = Control_GetYaw();
+					Control_SetAngleEnable(yaw < TASK_ANGLE_D ? 1 : 0);
 					break;
 				default:
 					break;

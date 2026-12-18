@@ -33,6 +33,10 @@ void Control_SetTarget(int16_t left,int16_t right);
 void Control_SetAngle(float target);
 //角度环强制使能:1=无条件启用,0=按丢线/压线自动判断
 void Control_SetAngleEnable(uint8_t enable);
+//航向取零:以当前Yaw为0度,并复位角度环微分基准
+void Control_SetYawZero(void);
+//读相对航向角:Yaw减零位,回绕到(-135,225]度
+float Control_GetYaw(void);
 //调试用:读当前目标航向角
 float Control_GetAngleTarget(void);
 //调试用:读左右轮目标速度

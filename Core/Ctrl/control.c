@@ -28,6 +28,7 @@ static PID g_pid_right;
 static Sensor_Data g_sensor;
 
 static float target_angle_target = 0.0f;  //目标航向,单位度
+static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
 static float last_bias = 0.0f;   		  //上次误差,算微分用
 static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志
 
@@ -43,7 +44,7 @@ static int16_t Angle_GetOffset(void)
 {
 	float bias,rate,out;
 
-	bias = target_angle_target - Yaw();       //角度误差
+	bias = target_angle_target - Control_GetYaw();	//角度误差(相对零位)
 	if(bias < -180.0f) bias += 360.0f;          //跨0修正
 	if(bias > 180.0f) bias -= 360.0f;
 
@@ -131,6 +132,22 @@ void Control_SetAngle(float target)
 void Control_SetAngleEnable(uint8_t enable)
 {
 	angle_enable_flag = enable;
+}
+
+//航向取零:把当前Yaw记为零位,并清角度环微分基准
+void Control_SetYawZero(void)
+{
+	yaw_zero = Yaw();
+	last_bias = 0.0f;
+}
+
+//读相对航向:当前Yaw减零位,回绕到(-135,225]度
+float Control_GetYaw(void)
+{
+	float y = Yaw() - yaw_zero;
+	if(y < -135.0f) y += 360.0f;
+	if(y > 225.0f) y -= 360.0f;
+	return y;
 }
 
 //上电加载:从EEPROM读5个float,首字节非0xA5则用默认值

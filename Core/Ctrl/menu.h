@@ -18,6 +18,5 @@ void Menu_Task(void);
 uint8_t Menu_GetPage(void);
 void Menu_SetUartLine(uint8_t *line0,uint8_t *line1);
 void Menu_SetYaw(float yaw);
-void Menu_SetAccel(float z);	//设置z轴加速度,单位m/s2
 
 #endif

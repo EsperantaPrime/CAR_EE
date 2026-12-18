@@ -62,8 +62,7 @@ static uint8_t g_uart0[17] = "waiting...";
 static uint8_t g_uart1[17] = "\0";
 
 //IMU加速度占位值,以后由imu.c替换
-static int16_t g_acc;
-static float g_yaw;			//相对航向角
+static float g_yaw;			//航向角(Yaw)
 static uint8_t g_lang;			//语言选择:0=Chinese,1=English
 
 //整行反白:16像素正好两页,按整字节取反
@@ -118,20 +117,17 @@ static void Menu_DrawMain(void)
 	}
 	OLED_RefreshRAM();
 }
-//IMU页:加速度占位,航向角显示真值
+//IMU页:只显示航向角(Yaw)
 static void Menu_DrawImu(void)
 {
 	uint8_t buf[24];
 	int16_t t;
 
 	OLED_ClearRAM();
-	OLED_ShowChinese(0,0,(uint8_t *)"加速度");
-	Menu_Fmt1(g_acc,buf);
-	OLED_ShowStr(0,16,(uint8_t *)buf,1);
-	OLED_ShowChinese(0,24,(uint8_t *)"航向角");
+	OLED_ShowChinese(0,0,(uint8_t *)"航向角");
 	t = (int16_t)(g_yaw*10.0f);			//放大10倍,保留1位小数
 	Menu_Fmt1(t,buf);
-	OLED_ShowStr(0,40,(uint8_t *)buf,1);
+	OLED_ShowStr(0,24,(uint8_t *)buf,2);
 	OLED_ShowChinese(0,48,g_IMU_menu[0]);
 	OLED_RefreshRAM();
 }
@@ -367,9 +363,4 @@ void Menu_SetUartLine(uint8_t *line0,uint8_t *line1)
 void Menu_SetYaw(float yaw)
 {
 	g_yaw = yaw;				//只更新数据,刷屏交给200ms定时
-}
-
-void Menu_SetAccel(float z)
-{
-	g_acc = (int16_t)(z*10.0f);
 }

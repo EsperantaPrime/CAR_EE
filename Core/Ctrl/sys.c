@@ -30,11 +30,10 @@ static void SysTask_Uart(void)
 	Menu_SetUartLine(s_uart_show[0],s_uart_show[1]);
 }
 
-//10ms:IMU数据喂菜单 + 菜单按键/刷新
+//10ms:Yaw喂菜单 + 菜单按键/刷新
 static void SysTask_Menu(void)
 {
-	Menu_SetAccel(stcAccel.az);
-	Menu_SetYaw(Yaw());
+	Menu_SetYaw(Control_GetYaw());
 	Menu_Task();
 }
 
@@ -51,7 +50,7 @@ static void SysTask_Run(void)
 //50ms:VOFA 8通道遥测
 static void SysTask_Vofa(void)
 {
-	VOFA_Send(Yaw(),Control_GetAngleTarget(),
+	VOFA_Send(Control_GetYaw(),Control_GetAngleTarget(),
 	          Control_GetTargetLeft(),Control_GetTargetRight(),
 	          Control_GetActualLeft(),Control_GetActualRight(),
 	          Mode_GetFlag(),Mode_Get());
@@ -63,7 +62,7 @@ static TaskComps_T g_tTaskComps[] =
 {
 	//---- RUN:完整功能(菜单+分段剧本+控制闭环+VOFA) ----
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Uart},		//10ms:串口命令解析/串口页
-	{SYS_STA_RUN, 0, 10, 10, SysTask_Menu},		//10ms:IMU喂菜单+菜单按键/刷新
+	{SYS_STA_RUN, 0, 10, 10, SysTask_Menu},		//10ms:Yaw喂菜单+菜单按键/刷新
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Run},		//10ms:分段剧本+角度/循迹/速度闭环
 	{SYS_STA_RUN, 0, 50, 50, SysTask_Vofa},		//50ms:VOFA遥测
 };
