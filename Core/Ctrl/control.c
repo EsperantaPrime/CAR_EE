@@ -21,9 +21,6 @@ Param_t g_param = {0.4f,100.0f, 30.0f,3.0f,5.0f};	//默认值
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 
 
-//10ms调度标志
-volatile uint8_t g_control_flag = 0;
-
 //左右轮PID实例
 static PID g_pid_left;
 static PID g_pid_right;

@@ -25,13 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "control.h"
-#include "menu.h"
-#include "serial.h"
-#include "imu.h"
-#include "task.h"
-#include "vofa.h"
-#include "mode.h"
+#include "sys.h"	//任务调度入口:状态机+任务表
 
 
 /* USER CODE END Includes */
@@ -65,32 +59,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static uint8_t s_uart_show[2][17] = {"waiting...","\0"};
-static uint32_t s_vofa_ms = 0;		//VOFA发送节拍
-static void Main_UartShow(void)
-{
-	uint8_t buf[SERIAL_ROW_LENGTH];
-	uint8_t i,n;
-
-	if(!Serial_GetPacket((char *)buf)) return;
-	Control_ParseParam((char *)buf);	//参数命令先解析,普通文本会被忽略
-	for(i=0;i<17;i++) s_uart_show[1][i]=s_uart_show[0][i];
-	for(n=0;n<16 && buf[n]!='\0';n++) s_uart_show[0][n]=buf[n];
-	for(;n<16;n++) s_uart_show[0][n]=' ';
-	s_uart_show[0][16]='\0';
-	Menu_SetUartLine(s_uart_show[0],s_uart_show[1]);
-}
-//VOFA调试输出:50ms一帧,组装数据后交vofa发送
-static void Main_VofaShow(void)
-{
-	if(HAL_GetTick()-s_vofa_ms < 50) return;
-	s_vofa_ms = HAL_GetTick();
-	VOFA_Send(IMU_GetYaw(),Control_GetAngleTarget(),
-	          Control_GetTargetLeft(),Control_GetTargetRight(),
-	          Control_GetActualLeft(),Control_GetActualRight(),
-	          Mode_GetFlag(),Mode_Get());
-}
-
+//原串口/VOFA等函数迁移到 Core/Ctrl/sys.c 的任务里,由 SysRun() 调度
 /* USER CODE END 0 */
 
 /**
@@ -129,10 +98,7 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  Control_Init();
-  Serial_Init();
-  IMU_Init();
-  Task_Init();
+  SysInit();	//状态机+模块初始化(Control/Serial/IMU/Task)
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -142,26 +108,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    //10ms调度标志由SysTick置位,闭环任务在此执行
-   if(g_control_flag)
-	{
-		IMU_Accel acc;
-		g_control_flag = 0;
-		Main_UartShow();
-		IMU_GetAccel(&acc);
-		Menu_SetAccel(acc.z);
-		Menu_SetYaw(IMU_GetYaw());
-		Menu_Task();
-		Main_VofaShow();
-
-		//菜单实测阶段:只在主菜单页跑闭环,进子页后电机不动
-		if(Menu_GetPage() == MENU_PAGE_MAIN)
-		{
-			Task_Task();
-			Control_Task();
-		}
-	}
-}
+    SysRun();		//进入任务调度:状态机+任务表(内部while(1)不返回)
+  }
   /* USER CODE END 3 */
 }
 

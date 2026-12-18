@@ -5,9 +5,6 @@
 #include "main.h"
 #include "pid.h"
 
-//10ms调度标志,SysTick置位,main消费
-extern volatile uint8_t g_control_flag;
-
 //控制周期,单位秒,与10ms调度一致
 #define CONTROL_PERIOD		0.01f
 

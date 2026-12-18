@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include "control.h"
 #include "usart.h"
+#include "sys.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -189,16 +190,8 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
-  //10ms鎺у埗鍛ㄦ湡:SysTick姣?1ms杩涗竴娆?,婊?10娆＄疆鏍囧織
-  {
-    static uint8_t s_tick_cnt = 0;
-    s_tick_cnt++;
-    if(s_tick_cnt >= 10)
-    {
-      s_tick_cnt = 0;
-      g_control_flag = 1;
-    }
-  }
+  //1ms时基:任务时间片管理(只对当前状态任务倒计时,到点置Run)
+  TaskTimeSliceManage();
   /* USER CODE END SysTick_IRQn 1 */
 }
 
@@ -210,7 +203,7 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /* USER CODE BEGIN 1 */
-//USART1鎺ユ敹涓柇:浜ょ粰HAL鍒嗗彂,鍥炶皟鍦╯erial.c
+//USART1接收中断:交给HAL分发,回调在serial.c
 void USART1_IRQHandler(void)
 {
 	HAL_UART_IRQHandler(&huart1);
