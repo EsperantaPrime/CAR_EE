@@ -4,10 +4,10 @@
 #include "mode.h"
 #include "sensor.h"
 
-//直线段目标速度,单位:每10ms编码器脉冲数,实车标定
-#define TASK_SPEED_STRAIGHT	20
-//弧线段目标速度,实车标定
-#define TASK_SPEED_CURVE	15
+//直线段目标速度,单位:每10ms编码器脉冲数(循迹调参基准30,速度定标后再修正)
+#define TASK_SPEED_STRAIGHT	30
+//弧线段目标速度,同上(暂与直道一致,速度定标后再修正)
+#define TASK_SPEED_CURVE	30
 
 #define TASK_ANGLE_A	40.0f		//余1直冲目标角
 #define TASK_ANGLE_B	-30.0f		//余2调整目标角

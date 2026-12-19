@@ -73,10 +73,10 @@ static int16_t Angle_GetOffset(void)
 void Control_Init(void)
 {
 	Key_Init();
-	//位置式PID参数,速度环已空载标定:Kp=5,Ki=2,Kd=0
-	//输出下限0只前进不倒转,上限999
-	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,0.0f,999.0f);
-	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,0.0f,999.0f);
+	//增量式PID参数,速度环已空载标定:Kp=5,Ki=2,Kd=0
+	//输出上下限±999,允许内轮反转
+	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,-999.0f,999.0f);
+	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,-999.0f,999.0f);
 	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
@@ -89,6 +89,7 @@ void Control_Init(void)
 	//OLED初始化后直接进入菜单,由菜单负责刷屏
 	OLED_Init();
 	Menu_Init();
+	Line_Reset();
 	g_ctrl_last_ms = HAL_GetTick();
 }
 
@@ -102,7 +103,6 @@ void Control_Task(void)
 	float pwm_left,pwm_right;
 	uint32_t now,dt_ms;
 	float b;
-
 	//周期守护:PB11改菜单等会触发OLED整屏刷新(100kHz约100ms),本任务会被跳过
 	//若照常拿累积编码器算10ms速度,PID会先减到0再反弹满幅;故超时的这一拍丢弃计数保持PWM
 	now = HAL_GetTick();
@@ -126,8 +126,9 @@ void Control_Task(void)
 	{
 		g_actual_left  = Encoder_ReadClear(left);
 		g_actual_right = Encoder_ReadClear(right);
-		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
-		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
+		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
+		Line_Reset();
 		Motor_SetPWM(0,0);
 		return;
 	}
@@ -135,17 +136,13 @@ void Control_Task(void)
 	Sensor_Read(&g_sensor);
 	correct = Line_GetCorrection(&g_sensor);
 
-	//丢线=直线段用角度环,压线=弧段用循迹环,二者互斥
+	//角度环:奇数段或调整段使能时生效
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
 
 	//差速叠加:左减右加(角度),左加右减(循迹)
 	target_left  = g_target_left  - offset + correct;
 	target_right = g_target_right + offset - correct;
-
-	//H题只能前进:目标钳到非负,防满偏时一侧倒转
-	if(target_left < 0) target_left = 0;
-	if(target_right < 0) target_right = 0;
 
 	cnt_left  = Encoder_ReadClear(left);
 	cnt_right = Encoder_ReadClear(right);
@@ -181,11 +178,12 @@ void Control_SetAngleEnable(uint8_t enable)
 //停车/暂停:清速度环PID状态、清编码器残留计数并刹车
 void Control_Stop(void)
 {
-	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
-	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
+	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
 	g_target_left = 0;
 	g_target_right = 0;
 	g_ctrl_last_ms = HAL_GetTick();
+	Line_Reset();
 	(void)Encoder_ReadClear(left);		//丢掉暂停期间残留的计数
 	(void)Encoder_ReadClear(right);
 	Motor_SetPWM(0,0);
@@ -236,6 +234,32 @@ void Param_Save(void)
 	AT24C02_WriteLongData(PARAM_ADDR+1,(uint8_t *)&g_param,sizeof(Param_t));
 }
 
+//字符串转float:支持正负号/整数/小数(替代atof,不链入浮点scanf库省Flash)
+static float Param_ParseFloat(const char *s)
+{
+	float v = 0.0f,scale = 0.1f;
+	uint8_t neg = 0,dot = 0;
+
+	if(*s == '-'){ neg = 1; s++; }
+	else if(*s == '+') s++;
+	while(*s)
+	{
+		if(*s == '.')
+		{
+			if(dot) break;		//第二个小数点结束
+			dot = 1;
+		}
+		else if(*s >= '0' && *s <= '9')
+		{
+			if(dot == 0) v = v*10.0f + (float)(*s - '0');
+			else { v += (float)(*s - '0')*scale; scale *= 0.1f; }
+		}
+		else break;
+		s++;
+	}
+	return (neg != 0) ? -v : v;
+}
+
 //解析一行参数命令:如"A_KP=0.5",匹配就改g_param并同步到PID,返回1
 uint8_t Control_ParseParam(char *line)
 {
@@ -248,7 +272,7 @@ uint8_t Control_ParseParam(char *line)
 	i = 0;
 	while(line+i<eq && i<7){ name[i]=line[i]; i++; }
 	name[i] = '\0';
-	v = (float)atof(eq+1);
+	v = Param_ParseFloat(eq+1);
 
 	if(strcmp(name,"A_KP")==0) g_param.angle_kp = v;
 	else if(strcmp(name,"A_KD")==0) g_param.angle_kd = v;
