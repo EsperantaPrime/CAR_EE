@@ -13,6 +13,7 @@ typedef enum
 } Mode_t;
 
 void Mode_Init(void);
+void Mode_Sync(uint8_t present);	//发车同步基准;起点压线时离开的首个边沿也忽略
 void Mode_Update(uint8_t present);	//送入当前是否压线,内部做边沿检测
 Mode_t Mode_Get(void);
 uint16_t Mode_GetFlag(void);		//调试用:当前过线计数

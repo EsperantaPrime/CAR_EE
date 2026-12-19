@@ -16,8 +16,19 @@
 
 #define ANGLE_LIMIT     10	
 
+//模块实测:芯片侧装,X轴近似竖直,绕车体竖直轴转时模块Roll角才是真实航向
+//实车测试:Roll在左转时增大,与"右转为正"相反,故取-1
+#define IMU_YAW_SIGN	1.0f
+static float Imu_Yaw(void)
+{
+	return IMU_YAW_SIGN * Roll();
+}
+
 //角度环参数
-Param_t g_param = {0.4f,100.0f, 5.0f,2.0f,0.0f};	//默认值(速度环已空载标定:5/2/0)
+//默认值:角度环Kp=-0.2(右转为正,取负),Kd=0
+//原Kp=-0.4时误差>25°就饱和±10,举车转动轮速无明显变化;降到-0.2线性区扩到±50°
+//速度环已空载标定:5/2/0
+Param_t g_param = {-0.2f,0.0f, 5.0f,2.0f,0.0f};
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 
 
@@ -37,6 +48,7 @@ static int16_t g_target_left = 0;
 static int16_t g_target_right = 0;
 static int16_t g_actual_left = 0;
 static int16_t g_actual_right = 0;
+static uint32_t g_ctrl_last_ms = 0;	//上次速度环执行时刻,识别长阻塞(OLED刷屏等)
 
 
 //角度环:输出左右轮差速量,单位脉冲/10ms
@@ -77,6 +89,7 @@ void Control_Init(void)
 	//OLED初始化后直接进入菜单,由菜单负责刷屏
 	OLED_Init();
 	Menu_Init();
+	g_ctrl_last_ms = HAL_GetTick();
 }
 
 //10ms周期任务:读编码器->PID->写电机
@@ -87,6 +100,37 @@ void Control_Task(void)
 	int16_t correct,offset;
 	int16_t target_left,target_right;
 	float pwm_left,pwm_right;
+	uint32_t now,dt_ms;
+	float b;
+
+	//周期守护:PB11改菜单等会触发OLED整屏刷新(100kHz约100ms),本任务会被跳过
+	//若照常拿累积编码器算10ms速度,PID会先减到0再反弹满幅;故超时的这一拍丢弃计数保持PWM
+	now = HAL_GetTick();
+	dt_ms = now - g_ctrl_last_ms;
+	if(dt_ms < 8 || dt_ms > 30)
+	{
+		g_ctrl_last_ms = now;
+		(void)Encoder_ReadClear(left);
+		(void)Encoder_ReadClear(right);
+		b = target_angle_target - Control_GetYaw();	//同步角度微分基准防跳变
+		if(b < -180.0f) b += 360.0f;
+		if(b > 180.0f) b -= 360.0f;
+		last_bias = b;
+		return;
+	}
+	g_ctrl_last_ms = now;
+
+	//待机保护:Task给(0,0)时不叠加角度/循迹偏移,直接停机清PID/计数
+	//否则IDLE那1s里残留目标角+旧零位会算出差速,单轮偷转/退出子菜单像"一次释放"
+	if(g_target_left == 0 && g_target_right == 0)
+	{
+		g_actual_left  = Encoder_ReadClear(left);
+		g_actual_right = Encoder_ReadClear(right);
+		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+		Motor_SetPWM(0,0);
+		return;
+	}
 
 	Sensor_Read(&g_sensor);
 	correct = Line_GetCorrection(&g_sensor);
@@ -141,22 +185,30 @@ void Control_Stop(void)
 	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	g_target_left = 0;
 	g_target_right = 0;
+	g_ctrl_last_ms = HAL_GetTick();
 	(void)Encoder_ReadClear(left);		//丢掉暂停期间残留的计数
 	(void)Encoder_ReadClear(right);
 	Motor_SetPWM(0,0);
 }
 
+//暂停期间清编码器计数:每拍调用,防手拨车轮/惯性残余累积或16位溢出
+void Control_FlushEncoder(void)
+{
+	(void)Encoder_ReadClear(left);
+	(void)Encoder_ReadClear(right);
+}
+
 //航向取零:把当前Yaw记为零位,并清角度环微分基准
 void Control_SetYawZero(void)
 {
-	yaw_zero = Yaw();
+	yaw_zero = Imu_Yaw();
 	last_bias = 0.0f;
 }
 
 //读相对航向:当前Yaw减零位,回绕到(-135,225]度
 float Control_GetYaw(void)
 {
-	float y = Yaw() - yaw_zero;
+	float y = Imu_Yaw() - yaw_zero;
 	if(y < -135.0f) y += 360.0f;
 	if(y > 225.0f) y -= 360.0f;
 	return y;

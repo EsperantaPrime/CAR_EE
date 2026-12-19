@@ -3,6 +3,7 @@
 #include "oled.h"
 #include "key.h"
 #include "sensor.h"
+#include "mode.h"	//灰度页显示当前过线计数
 
 #define MENU_ROW		16		//每项16行,字库只有16x16一种字号
 #define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
@@ -143,17 +144,47 @@ static void Menu_DrawUart(void)
 	OLED_RefreshRAM();
 }
 
-//灰度页:标题16+12位二进制16+返回16=48行
+//灰度页:标题16+11位二进制16+position/count小字8+F过线计数8+返回16=64行
 static void Menu_DrawGray(void)
 {
-	uint8_t buf[13],i;
+	uint8_t buf[24],i,n;
+	uint8_t tmp[6];
+	int16_t v;
+	uint16_t fl;
+	uint8_t cnt;
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,(uint8_t *)"灰度数据");	//标题固定
-	for(i=0;i<12;i++)
-		buf[i] = (g_sensor.mask & (0x0800>>i)) ? '1' : '0';
-	buf[12] = '\0';
+	for(i=0;i<SENSOR_COUNT;i++)
+		buf[i] = (g_sensor.mask & (1u<<i)) ? '1' : '0';	//bit0最左..bit10最右
+	buf[SENSOR_COUNT] = '\0';
 	OLED_ShowStr(0,16,buf,2);
+
+	//第二行小字:P=position(负左正右),C=压线路数
+	n = 0;
+	buf[n++] = 'P'; buf[n++] = ':';
+	v = g_sensor.position;
+	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n++] = ' '; buf[n++] = 'C'; buf[n++] = ':';
+	cnt = g_sensor.count;
+	if(cnt >= 10){ buf[n++] = (uint8_t)('0' + cnt/10); cnt %= 10; }
+	buf[n++] = (uint8_t)('0' + cnt);
+	buf[n] = '\0';
+	OLED_ShowStr(0,32,buf,1);
+
+	//第三行小字:当前过线计数F(停下车后看是否被误计数跳段)
+	fl = Mode_GetFlag();
+	n = 0;
+	buf[n++] = 'F'; buf[n++] = ':';
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + fl%10); fl /= 10; }while(fl && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n] = '\0';
+	OLED_ShowStr(0,40,buf,1);
+
 	OLED_ShowChinese(0,48,g_sensor_menu[0]);	//返回,数组只有1项
 	OLED_RefreshRAM();
 }

@@ -7,6 +7,8 @@
 #include "imu.h"
 #include "vofa.h"
 #include "mode.h"
+#include "usart.h"	//huart2:给IMU发配置指令
+#include "oled.h"	//上电校准提示
 
 /* =============================状态机============================= */
 /* 状态机标志位 */
@@ -52,10 +54,14 @@ static void SysTask_Run(void)
 		Task_Task();
 		Control_Task();
 	}
-	else if(s_paused == 0)
+	else
 	{
-		s_paused = 1;
-		Control_Stop();			//进子菜单立刻刹车,防止PWM保持上一拍跑飞
+		if(s_paused == 0)
+		{
+			s_paused = 1;
+			Control_Stop();		//进子菜单立刻刹车,防止PWM保持上一拍跑飞
+		}
+		Control_FlushEncoder();	//暂停期间持续清编码器,防手拨/残余计数累积
 	}
 }
 
@@ -82,6 +88,54 @@ static TaskComps_T g_tTaskComps[] =
 /* =============================系统函数============================= */
 static void TaskStartSchedule(void);
 
+//给IMU模块配置100Hz输出(手册默认10Hz):解锁->RRATE=0x0009->保存
+static void Sys_ImuSetRate100Hz(void)
+{
+	uint8_t key[5]  = {0x55,0xAA,0x13,0x8E,0x5F};	//解锁
+	uint8_t rate[5] = {0x55,0xAA,0x02,0x09,0x00};	//0x02寄存器=输出速率,9=100Hz
+	uint8_t save[5] = {0x55,0xAA,0x00,0x00,0x00};	//保存
+
+	HAL_Delay(300);	//等模块上电稳定
+	HAL_UART_Transmit(&huart2,key,5,100);
+	HAL_Delay(100);
+	HAL_UART_Transmit(&huart2,rate,5,100);
+	HAL_Delay(100);
+	HAL_UART_Transmit(&huart2,save,5,100);
+	HAL_Delay(100);
+}
+
+//上电零偏校准开关:1=每次上电做6s静止校准(模块同时保存),验证完后改0可省去每次7s等待
+#define IMU_CALIB_ON_BOOT	1
+
+//给IMU发重启指令:解锁->SAVE寄存器写0x00FF(重启),让校准/配置生效后重新输出
+static void Sys_ImuReboot(void)
+{
+	uint8_t key[5]    = {0x55,0xAA,0x13,0x8E,0x5F};	//解锁
+	uint8_t reboot[5] = {0x55,0xAA,0x00,0xFF,0x00};	//重启
+
+	HAL_UART_Transmit(&huart2,key,5,100);
+	HAL_Delay(100);
+	HAL_UART_Transmit(&huart2,reboot,5,100);
+	HAL_Delay(1500);	//等模块重启并恢复数据流
+}
+
+//上电IMU零偏校准:屏幕提示保持静止,厂家函数内部解锁->BIAS_CAL->等6s->保存
+static void Sys_ImuBiasCal(void)
+{
+#if IMU_CALIB_ON_BOOT
+	OLED_ClearRAM();
+	OLED_ShowStr(0,16,(uint8_t *)"IMU BIAS CAL",2);
+	OLED_ShowStr(0,32,(uint8_t *)"KEEP STILL 7s",2);
+	OLED_RefreshRAM();
+	performCaliBias();
+	Sys_ImuReboot();	//校准保存后重启模块,否则Yaw可能卡死不再更新
+	OLED_ClearRAM();
+	OLED_ShowStr(0,24,(uint8_t *)"CAL DONE",2);
+	OLED_RefreshRAM();
+	HAL_Delay(600);
+#endif
+}
+
 //系统初始化:状态机 + 应用模块(外设MX_*_Init在main中已完成)
 void SysInit(void)
 {
@@ -92,7 +146,10 @@ void SysInit(void)
 	Control_Init();		//按键/PID/PWM/编码器/灰度/OLED/菜单
 	Serial_Init();
 	uart2_init(115200);
+	Sys_ImuSetRate100Hz();	//角度环10ms周期,IMU必须100Hz输出(默认10Hz太滞后)
+	Sys_ImuBiasCal();	//上电静态零偏校准,需保持静止约7s
 	Task_Init();
+	Menu_Init();		//校准提示后重画主菜单
 }
 
 //运行:切到运行状态并开启任务调度(不返回)

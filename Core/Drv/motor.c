@@ -29,7 +29,28 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 		duty = MOTOR_DEAD_ZONE + (MOTOR_PWM_MAX - MOTOR_DEAD_ZONE) * duty / MOTOR_PWM_MAX;
 	}
 
+	//实测物理接线左右反:软件left对应物理左轮=CH4/PB9+PB12/PB13
+	//软件right对应物理右轮=CH3/PB8+PB14/PB15(整块对调,方向极性与各自轮保持)
 	if(ch == left)
+	{
+		if(pwm > 0)
+		{
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_SET);
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_RESET);
+		}
+		else if(pwm < 0)
+		{
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_RESET);
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_SET);
+		}
+		else
+		{
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_SET);
+			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_SET);
+		}
+		__HAL_TIM_SET_COMPARE(&htim4,TIM_CHANNEL_4,duty);
+	}
+	else
 	{
 		if(pwm > 0)
 		{
@@ -48,25 +69,6 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_15,GPIO_PIN_SET);
 		}
 		__HAL_TIM_SET_COMPARE(&htim4,TIM_CHANNEL_3,duty);
-	}
-	else
-	{
-		if(pwm > 0)
-		{
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_SET);
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_RESET);
-		}
-		else if(pwm < 0)
-		{
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_RESET);
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_SET);
-		}
-		else
-		{
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_13,GPIO_PIN_SET);
-			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_12,GPIO_PIN_SET);
-		}
-		__HAL_TIM_SET_COMPARE(&htim4,TIM_CHANNEL_4,duty);
 	}
 }
 

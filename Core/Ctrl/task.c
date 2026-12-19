@@ -36,7 +36,6 @@ void Task_Task(void)
 	float yaw;
 
 	Sensor_Read(&act_sensor);
-	Mode_Update(act_sensor.present);
 
 	switch(act_state)
 	{
@@ -45,13 +44,21 @@ void Task_Task(void)
 			if(HAL_GetTick()-start_ms >= 1000)
 			{
 				Control_SetYawZero();	//发车瞬间取当前朝向为0度
+				Mode_Sync(act_sensor.present);	//起点压线状态作基准,不算过线
 				act_state = TASK_RUN;
 			}
 			Control_SetTarget(0,0);
 			break;
 
 		case TASK_RUN:
+			Mode_Update(act_sensor.present);	//运行中才检测过线
 			flag = Mode_GetFlag();
+			if(flag >= 17)
+			{
+				Control_SetTarget(0,0);	//到终点(第17次过线边沿),停车
+				act_state = TASK_DONE;
+				break;
+			}
 
 			//只在刚进新段时下角度命令,避免每拍清零微分基准
 			if(flag != last_flag)
@@ -105,6 +112,10 @@ void Task_Task(void)
 				right = TASK_SPEED_CURVE;
 			}
 			Control_SetTarget(left,right);
+			break;
+
+		case TASK_DONE:
+			Control_SetTarget(0,0);	//终点保持停车,重新经子菜单/复位后从IDLE开始
 			break;
 
 		default:
