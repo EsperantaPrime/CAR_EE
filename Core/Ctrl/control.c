@@ -41,9 +41,7 @@ static Sensor_Data g_sensor;
 static float target_angle_target = 0.0f;  //目标航向,单位度
 static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
 static float last_bias = 0.0f;   		  //上次误差,算微分用
-#if !LINE_TUNE
 static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志
-#endif
 
 //目标速度,单位:每10ms编码器脉冲数
 static int16_t g_target_left = 0;
@@ -53,7 +51,6 @@ static int16_t g_actual_right = 0;
 static uint32_t g_ctrl_last_ms = 0;	//上次速度环执行时刻,识别长阻塞(OLED刷屏等)
 
 
-#if !LINE_TUNE
 //角度环:输出左右轮差速量,单位脉冲/10ms
 static int16_t Angle_GetOffset(void)
 {
@@ -71,7 +68,6 @@ static int16_t Angle_GetOffset(void)
 	if(out < -ANGLE_LIMIT) out = -ANGLE_LIMIT;
 	return (int16_t)out;
 }
-#endif
 
 //初始化:配置PID,启动PWM与编码器
 void Control_Init(void)
@@ -107,9 +103,6 @@ void Control_Task(void)
 	float pwm_left,pwm_right;
 	uint32_t now,dt_ms;
 	float b;
-#if LINE_TUNE
-	(void)last_bias;	//纯循迹模式角度环不参与,抑制未使用警告
-#endif
 	//周期守护:PB11改菜单等会触发OLED整屏刷新(100kHz约100ms),本任务会被跳过
 	//若照常拿累积编码器算10ms速度,PID会先减到0再反弹满幅;故超时的这一拍丢弃计数保持PWM
 	now = HAL_GetTick();
@@ -143,13 +136,9 @@ void Control_Task(void)
 	Sensor_Read(&g_sensor);
 	correct = Line_GetCorrection(&g_sensor);
 
-#if LINE_TUNE
-	offset = 0;		//纯循迹调参:不使用角度环
-#else
 	//角度环:奇数段或调整段使能时生效
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
-#endif
 
 	//差速叠加:左减右加(角度),左加右减(循迹)
 	target_left  = g_target_left  - offset + correct;
@@ -180,13 +169,11 @@ void Control_SetAngle(float target)
 	last_bias = 0.0f;
 }
 
-#if !LINE_TUNE
 //角度环强制使能
 void Control_SetAngleEnable(uint8_t enable)
 {
 	angle_enable_flag = enable;
 }
-#endif
 
 //停车/暂停:清速度环PID状态、清编码器残留计数并刹车
 void Control_Stop(void)

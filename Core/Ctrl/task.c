@@ -17,17 +17,13 @@
 static TaskState_t act_state;		//当前任务状态
 static uint32_t start_ms;		//上电计时基准
 static Sensor_Data act_sensor;	//本拍采样,只为取present喂mode
-#if !LINE_TUNE
 static uint16_t last_flag;		//上次过线计数,用于检测进新段
-#endif
 
 void Task_Init(void)
 {
 	act_state = TASK_IDLE;
 	start_ms = HAL_GetTick();
-#if !LINE_TUNE
 	last_flag = 0;
-#endif
 	Mode_Init();
 }
 
@@ -35,11 +31,9 @@ void Task_Init(void)
 //10ms周期调度
 void Task_Task(void)
 {
-#if !LINE_TUNE
 	int16_t left,right;
 	uint16_t flag;
 	float yaw;
-#endif
 
 	Sensor_Read(&act_sensor);
 
@@ -56,12 +50,6 @@ void Task_Task(void)
 			Control_SetTarget(0,0);
 			break;
 
-#if LINE_TUNE
-		case TASK_RUN:
-			//纯循迹调参:屏蔽角度剧本/过线/终点,固定基准速度,只让控制层叠循迹修正
-			Control_SetTarget(LINE_TUNE_SPEED,LINE_TUNE_SPEED);
-			break;
-#else
 		case TASK_RUN:
 			Mode_Update(act_sensor.present);	//运行中才检测过线
 			flag = Mode_GetFlag();
@@ -125,7 +113,6 @@ void Task_Task(void)
 			}
 			Control_SetTarget(left,right);
 			break;
-#endif
 
 		case TASK_DONE:
 			Control_SetTarget(0,0);	//终点保持停车,重新经子菜单/复位后从IDLE开始

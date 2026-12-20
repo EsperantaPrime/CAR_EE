@@ -8,11 +8,6 @@
 //控制周期,单位秒,与10ms调度一致
 #define CONTROL_PERIOD		0.01f
 
-//循迹调参总开关:1=纯循迹测试模式(关角度环/分段剧本,固定速度只跑循迹)
-//调完LINE_KP/LINE_KD后改0恢复完整H题逻辑
-#define LINE_TUNE		1
-#define LINE_TUNE_SPEED	30	//纯循迹测试基准速度,脉冲/10ms
-
 //可调参数:角度PD + 速度PID(左右轮共用),上电从EEPROM加载
 typedef struct
 {
