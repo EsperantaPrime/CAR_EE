@@ -4,7 +4,7 @@
 #include "sensor.h"
 
 //直线段目标速度,单位:每10ms编码器脉冲数(循迹调参基准30,速度定标后再修正)
-#define TASK_SPEED_STRAIGHT	40
+#define TASK_SPEED_STRAIGHT	70
 //弧线段目标速度,同上(暂与直道一致,速度定标后再修正)
 #define TASK_SPEED_CURVE	30
 
