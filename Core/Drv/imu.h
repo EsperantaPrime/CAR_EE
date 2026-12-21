@@ -89,12 +89,6 @@ extern struct SAngle  stcAngle;   // 角度数据
 extern struct SGyro   stcGyro;    // 角速度数据
 extern struct SAccel  stcAccel;   // 加速度数据
 extern struct SQuat   stcQuat;    // 四元数数据
-extern volatile uint16_t g_imu_angle_frames;  //角度帧计数(调试帧率)
-extern volatile uint16_t g_imu_raw_bytes;     //串口2原始字节计数(调试)
-extern volatile uint16_t g_imu_cnt_gyro;   //AA帧计数(调试)
-extern volatile uint16_t g_imu_cnt_accel;  //CC帧计数(调试)
-extern volatile uint16_t g_imu_cnt_quat;   //DD帧计数(调试)
-extern volatile uint16_t g_imu_cnt_bad;    //坏帧计数(调试)
 
 float GyroX(void);
 float GyroY(void);

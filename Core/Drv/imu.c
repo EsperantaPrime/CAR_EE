@@ -20,18 +20,6 @@ struct SAccel stcAccel = {0};
 // 四元数数据
 struct SQuat stcQuat = {0};
 
-//角度帧计数(0xBB解析成功+1),供menu计算实际输出速率,临时调试用
-volatile uint16_t g_imu_angle_frames = 0;
-
-//串口2原始字节计数(RXNE中断内+1),临时调试:区分无信号与解析不到角度帧
-volatile uint16_t g_imu_raw_bytes = 0;
-
-//分类型帧计数(临时调试):看模块实际在轮发哪些帧
-volatile uint16_t g_imu_cnt_gyro = 0;   //0xAA角速度帧解析成功
-volatile uint16_t g_imu_cnt_accel = 0;  //0xCC加速度帧解析成功
-volatile uint16_t g_imu_cnt_quat = 0;   //0xDD四元数帧解析成功
-volatile uint16_t g_imu_cnt_bad = 0;    //校验失败/未知类型
-
 //串口2初始化:USART2硬件配置由CubeMX的MX_USART2_UART_Init完成(115200),这里配NVIC并开接收中断
 void uart2_init(u32 bound)
 {
@@ -81,27 +69,17 @@ void CopeSerial2Data(unsigned char ucData)
 
     ucRxCnt = 0;
     sum = (unsigned char)(ucRxBuffer[0] + ucRxBuffer[1] + ucRxBuffer[2] + ucRxBuffer[3]);
-    if (sum != ucRxBuffer[4])
-    {
-        g_imu_cnt_bad++;  //校验失败
-        return;
-    }
+    if (sum != ucRxBuffer[4]) return;  //校验失败丢弃
 
     if (ucRxBuffer[1] == 0xBB)  //角度帧:航向角Yaw
     {
         short yaw = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
         stcAngle.Yaw = (float)yaw / 32768.0f * 180.0f;
-        g_imu_angle_frames++;  //角度帧计数
     }
     else if (ucRxBuffer[1] == 0xAA)  //角速度帧:Z轴角速度
     {
         short wz = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
         stcGyro.wz = (float)wz / 32768.0f * 2000.0f;
-        g_imu_cnt_gyro++;  //角速度帧计数
-    }
-    else
-    {
-        g_imu_cnt_bad++;  //未知类型
     }
 }
 
@@ -224,7 +202,6 @@ void USART2_IRQHandler(void)
 {
     if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE) != RESET)
     {
-        g_imu_raw_bytes++;  //原始字节计数
         CopeSerial2Data((unsigned char)(huart2.Instance->DR & 0xFFU));
     }
     if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_ORE) != RESET)
