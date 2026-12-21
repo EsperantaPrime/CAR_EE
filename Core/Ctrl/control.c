@@ -9,34 +9,40 @@
 #include "key.h"
 #include "menu.h"
 #include "imu.h"  
-#include "mode.h"
+#include "task.h"
 #include "eeprom.h"
 #include <string.h>
 #include <stdlib.h>
 
-#define ANGLE_LIMIT     10	
+#define ANGLE_LIMIT     10
+//==== 角度环PD调参入口:改下面两个宏,重新编译烧录,不用串口 ====
+//Kp为负(右转为正),绝对值越大回正越强,过大来回摆
+//Kd为负,先0,再小步加负
+#define ANG_KP	(-0.5f)
+#define ANG_KD	(0.0f)
+//===============================================================
 
-//模块实测:芯片侧装,X轴近似竖直,绕车体竖直轴转时模块Roll角才是真实航向
-//实车测试:Roll在左转时增大,与"右转为正"相反,故取-1
-#define IMU_YAW_SIGN	-1.0f
+//单轴航向模块(5字节短帧0xBB)直接输出航向角Yaw,不再取Roll
+//右转应为正:实测若右转时Yaw变小,把IMU_YAW_SIGN改成1.0f
+#define IMU_YAW_SIGN	1.0f
 static float Imu_Yaw(void)
 {
-	return IMU_YAW_SIGN * Roll();
+	return IMU_YAW_SIGN * Yaw();
 }
 
-//角度环参数
-//默认值:角度环Kp=-0.2(右转为正,取负),Kd=0
-//原Kp=-0.4时误差>25°就饱和±10,举车转动轮速无明显变化;降到-0.2线性区扩到±50°
+//角度环参数:PD值取上面的宏ANG_KP/ANG_KD,EEPROM旧参数作废
 //速度环已空载标定:5/2/0
-Param_t g_param = {-0.2f,0.0f, 5.0f,2.0f,0.0f};
+Param_t g_param = {ANG_KP,ANG_KD, 5.0f,2.0f,0.0f};
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 
 
 //左右轮PID实例
 static PID g_pid_left;
 static PID g_pid_right;
+#if TASK_STRAIGHT_ONLY == 0
 //12路传感器采样数据
 static Sensor_Data g_sensor;
+#endif
 
 static float target_angle_target = 0.0f;  //目标航向,单位度
 static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
@@ -74,9 +80,9 @@ void Control_Init(void)
 {
 	Key_Init();
 	//增量式PID参数,速度环已空载标定:Kp=5,Ki=2,Kd=0
-	//输出上下限±999,允许内轮反转
-	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,-999.0f,999.0f);
-	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,-999.0f,999.0f);
+	//输出下限0只前进(禁止负速度/反转),上限999
+	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,0.0f,999.0f);
+	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,0.0f,999.0f);
 	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
@@ -126,15 +132,19 @@ void Control_Task(void)
 	{
 		g_actual_left  = Encoder_ReadClear(left);
 		g_actual_right = Encoder_ReadClear(right);
-		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
-		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
+		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 		Line_Reset();
 		Motor_SetPWM(0,0);
 		return;
 	}
 
+#if TASK_STRAIGHT_ONLY == 0
 	Sensor_Read(&g_sensor);
 	correct = Line_GetCorrection(&g_sensor);
+#else
+	correct = 0;		//直线调角度环:关循迹修正
+#endif
 
 	//角度环:奇数段或调整段使能时生效
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
@@ -178,8 +188,8 @@ void Control_SetAngleEnable(uint8_t enable)
 //停车/暂停:清速度环PID状态、清编码器残留计数并刹车
 void Control_Stop(void)
 {
-	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
-	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,-999.0f,999.0f);
+	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	g_target_left = 0;
 	g_target_right = 0;
 	g_ctrl_last_ms = HAL_GetTick();

@@ -6,7 +6,6 @@
 #include "serial.h"
 #include "imu.h"
 #include "vofa.h"
-#include "mode.h"
 #include "usart.h"	//huart2:给IMU发配置指令
 #include "oled.h"	//上电校准提示
 
@@ -32,11 +31,17 @@ static void SysTask_Uart(void)
 	Menu_SetUartLine(s_uart_show[0],s_uart_show[1]);
 }
 
-//10ms:Yaw喂菜单 + 菜单按键/刷新
+//10ms:Yaw喂菜单 + 后台按键处理(只改状态/置信号量,不刷屏)
 static void SysTask_Menu(void)
 {
 	Menu_SetYaw(Control_GetYaw());
 	Menu_Task();
+}
+
+//10ms:显示任务,信号量置位才刷OLED
+static void SysTask_Disp(void)
+{
+	Menu_DispTask();
 }
 
 static uint8_t s_paused = 0;	//1=已切离主菜单并停车
@@ -71,7 +76,7 @@ static void SysTask_Vofa(void)
 	VOFA_Send(Control_GetYaw(),Control_GetAngleTarget(),
 	          Control_GetTargetLeft(),Control_GetTargetRight(),
 	          Control_GetActualLeft(),Control_GetActualRight(),
-	          Mode_GetFlag(),Mode_Get());
+	          flag_times,(uint8_t)(flag_times % 2 == 0));
 }
 
 /* =============================任务汇总============================= */
@@ -82,53 +87,45 @@ static TaskComps_T g_tTaskComps[] =
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Uart},		//10ms:串口命令解析/串口页
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Menu},		//10ms:Yaw喂菜单+菜单按键/刷新
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Run},		//10ms:分段剧本+角度/循迹/速度闭环
+	{SYS_STA_RUN, 0, 10, 10, SysTask_Disp},		//10ms:显示任务(信号量触发刷OLED)
 	{SYS_STA_RUN, 0, 50, 50, SysTask_Vofa},		//50ms:VOFA遥测
 };
 
 /* =============================系统函数============================= */
 static void TaskStartSchedule(void);
 
-//给IMU模块配置100Hz输出(手册默认10Hz):解锁->RRATE=0x0009->保存
+//给IMU模块配置100Hz输出(默认10Hz):单轴标准下行 FF AA 地址 低 高
+//RRATE(0x03)写0x0009=100Hz,SAVE(0x00)写0x0000保存
 static void Sys_ImuSetRate100Hz(void)
 {
-	uint8_t key[5]  = {0x55,0xAA,0x13,0x8E,0x5F};	//解锁
-	uint8_t rate[5] = {0x55,0xAA,0x02,0x09,0x00};	//0x02寄存器=输出速率,9=100Hz
-	uint8_t save[5] = {0x55,0xAA,0x00,0x00,0x00};	//保存
+	uint8_t rate[5] = {0xFF,0xAA,0x03,0x09,0x00};	//0x03=RRATE,9=100Hz
+	uint8_t save[5] = {0xFF,0xAA,0x00,0x00,0x00};	//保存
 
 	HAL_Delay(300);	//等模块上电稳定
-	HAL_UART_Transmit(&huart2,key,5,100);
-	HAL_Delay(100);
 	HAL_UART_Transmit(&huart2,rate,5,100);
 	HAL_Delay(100);
 	HAL_UART_Transmit(&huart2,save,5,100);
 	HAL_Delay(100);
 }
 
-//上电零偏校准开关:1=每次上电做6s静止校准(模块同时保存),验证完后改0可省去每次7s等待
+//上电零偏校准开关:1=每次上电静置10s做零偏校准(模块保存),验证完后改0可省去等待
 #define IMU_CALIB_ON_BOOT	1
 
-//给IMU发重启指令:解锁->SAVE寄存器写0x00FF(重启),让校准/配置生效后重新输出
-static void Sys_ImuReboot(void)
-{
-	uint8_t key[5]    = {0x55,0xAA,0x13,0x8E,0x5F};	//解锁
-	uint8_t reboot[5] = {0x55,0xAA,0x00,0xFF,0x00};	//重启
-
-	HAL_UART_Transmit(&huart2,key,5,100);
-	HAL_Delay(100);
-	HAL_UART_Transmit(&huart2,reboot,5,100);
-	HAL_Delay(1500);	//等模块重启并恢复数据流
-}
-
-//上电IMU零偏校准:屏幕提示保持静止,厂家函数内部解锁->BIAS_CAL->等6s->保存
+//上电IMU零偏校准:单轴模块CALSE(0x01)写1进入,静置10s自动完成并回写零偏,再保存
 static void Sys_ImuBiasCal(void)
 {
 #if IMU_CALIB_ON_BOOT
+	uint8_t enter[5] = {0xFF,0xAA,0x01,0x01,0x00};	//CALSE=1 进入零偏校准
+	uint8_t save[5]  = {0xFF,0xAA,0x00,0x00,0x00};	//保存
+
 	OLED_ClearRAM();
 	OLED_ShowStr(0,16,(uint8_t *)"IMU BIAS CAL",2);
-	OLED_ShowStr(0,32,(uint8_t *)"KEEP STILL 7s",2);
+	OLED_ShowStr(0,32,(uint8_t *)"KEEP STILL 10s",2);
 	OLED_RefreshRAM();
-	performCaliBias();
-	Sys_ImuReboot();	//校准保存后重启模块,否则Yaw可能卡死不再更新
+	HAL_UART_Transmit(&huart2,enter,5,100);
+	HAL_Delay(11000);	//校准时长=GBAISTIME默认10s,期间模块不停发数据
+	HAL_UART_Transmit(&huart2,save,5,100);
+	HAL_Delay(100);
 	OLED_ClearRAM();
 	OLED_ShowStr(0,24,(uint8_t *)"CAL DONE",2);
 	OLED_RefreshRAM();

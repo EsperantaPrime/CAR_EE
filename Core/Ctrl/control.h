@@ -16,7 +16,7 @@ typedef struct
 } Param_t;
 
 extern Param_t g_param;
-#define PARAM_FLAG	0xA9	//EEPROM参数有效标志(0xA9:角度Kp=-0.2,旧参数作废)
+#define PARAM_FLAG	0xB0	//EEPROM参数有效标志(0xB0:角度参数由宏给定,旧参数作废)
 //上电加载/掉电保存参数
 void Param_Load(void);
 void Param_Save(void);

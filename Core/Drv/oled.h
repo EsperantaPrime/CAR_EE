@@ -19,6 +19,7 @@ void WriteDat(uint8_t dat);
 void OLED_Init(void);
 //显存操作
 void OLED_RefreshRAM(void);
+void OLED_RefreshPage(uint8_t page);	//只刷一页(page0~7),局部刷新用
 void OLED_ClearRAM(void);
 void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel);
 //显示功能

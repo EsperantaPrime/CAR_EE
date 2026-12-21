@@ -896,11 +896,6 @@
               <FilePath>../Core/Ctrl/menu.c</FilePath>
             </File>
             <File>
-              <FileName>mode.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Core/Ctrl/mode.c</FilePath>
-            </File>
-            <File>
               <FileName>task.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Ctrl/task.c</FilePath>

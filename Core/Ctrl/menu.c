@@ -3,7 +3,8 @@
 #include "oled.h"
 #include "key.h"
 #include "sensor.h"
-#include "mode.h"	//灰度页显示当前过线计数
+#include "task.h"	//灰度页显示当前过线计数
+#include "imu.h"	//角度帧计数,调试IMU实际帧率
 
 #define MENU_ROW		16		//每项16行,字库只有16x16一种字号
 #define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
@@ -54,7 +55,7 @@ static uint8_t *const g_lang_menu[MENU_LANG_CNT] =
 
 static uint8_t g_page;			//当前页面
 static uint8_t g_cursor;		//主菜单1..4,设置页0..2
-static uint8_t g_dirty;			//1=需要重画
+static uint8_t g_disp_sem;		//显示信号量:1=后台数据/按键变了,通知显示任务刷新
 static uint32_t g_live_tick;	//实时页面上次刷新时刻
 static Sensor_Data g_sensor;	//灰度页数据     
 
@@ -65,6 +66,13 @@ static uint8_t g_uart1[17] = "\0";
 //IMU加速度占位值,以后由imu.c替换
 static float g_yaw;			//航向角(Yaw)
 static uint8_t g_lang;			//语言选择:0=Chinese,1=English
+static uint8_t g_imu_fps;		//IMU角度帧实测速率(帧/秒),主菜单标题行最右显示
+static uint16_t g_fps_last;		//上次统计时的角度帧计数
+static uint32_t g_fps_tick;		//帧率统计上次时刻
+static uint16_t g_raw_fps;		//IMU串口原始字节速率(字节/秒),IMU页显示
+static uint16_t g_raw_last;		//上次统计时的原始字节计数
+static uint16_t g_type_cnt[4];	//临时调试:每秒AA/CC/DD/坏帧计数
+static uint16_t g_type_last[4];	//上次统计时各类型计数
 
 //整行反白:16像素正好两页,按整字节取反
 static void Menu_InvertRow(uint8_t y)
@@ -100,6 +108,20 @@ static void Menu_Fmt1(int16_t v,uint8_t *buf)
 	buf[n]='\0';
 }
 
+//主菜单标题行最右显示IMU角度帧实测速率,如F100=100帧/秒
+static void Menu_ShowFps(void)
+{
+	uint8_t buf[6];
+	uint8_t v = g_imu_fps;
+
+	buf[0] = 'F';
+	buf[1] = (uint8_t)('0' + v/100); v %= 100;
+	buf[2] = (uint8_t)('0' + v/10);  v %= 10;
+	buf[3] = (uint8_t)('0' + v);
+	buf[4] = '\0';
+	OLED_ShowStr(100,0,buf,1);
+}
+
 //主菜单:[0]标题固定,[1..4]选项滚动,窗口3行
 static void Menu_DrawMain(void)
 {
@@ -108,6 +130,15 @@ static void Menu_DrawMain(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,g_main_menu[0]);		//标题固定第0行
+	//标题行右侧小字显示实时Yaw(放大10倍),整车跑动时也能看角度环响应
+	{
+		uint8_t ybuf[16];
+		int16_t yv = (int16_t)(g_yaw*10.0f);
+		Menu_Fmt1(yv,ybuf);
+		OLED_ShowStr(52,0,(uint8_t *)"Y",1);
+		OLED_ShowStr(58,0,ybuf,1);
+	}
+	Menu_ShowFps();		//标题行最右显示IMU实测帧率
 	for(i=0;i<MENU_ROWS;i++)
 	{
 		idx = (uint8_t)(top+i);
@@ -118,6 +149,22 @@ static void Menu_DrawMain(void)
 	}
 	OLED_RefreshRAM();
 }
+
+//主菜单Yaw局部刷新:只重画标题行右侧并刷page0,约12ms,不打断控制环
+static void Menu_RefreshYaw(void)
+{
+	uint8_t ybuf[16];
+	int16_t yv;
+	uint8_t i;
+
+	for(i=52;i<SCREEN_COLUMN;i++) ScreenBuffer[0][i] = 0;	//清标题右侧page0
+	yv = (int16_t)(g_yaw*10.0f);
+	Menu_Fmt1(yv,ybuf);
+	OLED_ShowStr(52,0,(uint8_t *)"Y",1);
+	OLED_ShowStr(58,0,ybuf,1);
+	Menu_ShowFps();
+	OLED_RefreshPage(0);
+}
 //IMU页:只显示航向角(Yaw)
 static void Menu_DrawImu(void)
 {
@@ -126,6 +173,52 @@ static void Menu_DrawImu(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,(uint8_t *)"航向角");
+	//调试:标题行右侧显示原始字节速率Rxxxx和角度帧率Axxx
+	{
+		uint8_t rb[8];
+		uint16_t rv = g_raw_fps;
+		uint8_t av = g_imu_fps;
+		if(rv>9999) rv=9999;
+		rb[0]='R';
+		rb[1]=(uint8_t)('0'+rv/1000);
+		rb[2]=(uint8_t)('0'+(rv/100)%10);
+		rb[3]=(uint8_t)('0'+(rv/10)%10);
+		rb[4]=(uint8_t)('0'+rv%10);
+		rb[5]='\0';
+		OLED_ShowStr(54,0,rb,1);
+		rb[0]='A';
+		rb[1]=(uint8_t)('0'+av/100); av%=100;
+		rb[2]=(uint8_t)('0'+av/10); av%=10;
+		rb[3]=(uint8_t)('0'+av);
+		rb[4]='\0';
+		OLED_ShowStr(88,0,rb,1);
+	}
+	//临时调试:y=16显示G(AA角速度)/C(CC加速度)/Q(DD四元数)帧率
+	//y=40显示B(BB角度)帧率/X(校验失败+未知类型)帧率,单位帧/秒
+	{
+		uint8_t b2[24];
+		uint16_t v;
+		b2[0]='G'; v = g_type_cnt[0]; if(v>999) v=999;
+		b2[1]=(uint8_t)('0'+v/100); v%=100;
+		b2[2]=(uint8_t)('0'+v/10); b2[3]=(uint8_t)('0'+v%10);
+		b2[4]=' '; b2[5]='C'; v = g_type_cnt[1]; if(v>999) v=999;
+		b2[6]=(uint8_t)('0'+v/100); v%=100;
+		b2[7]=(uint8_t)('0'+v/10); b2[8]=(uint8_t)('0'+v%10);
+		b2[9]=' '; b2[10]='Q'; v = g_type_cnt[2]; if(v>999) v=999;
+		b2[11]=(uint8_t)('0'+v/100); v%=100;
+		b2[12]=(uint8_t)('0'+v/10); b2[13]=(uint8_t)('0'+v%10);
+		b2[14]='\0';
+		OLED_ShowStr(0,16,b2,1);
+
+		b2[0]='B'; v = g_imu_fps; if(v>999) v=999;
+		b2[1]=(uint8_t)('0'+v/100); v%=100;
+		b2[2]=(uint8_t)('0'+v/10); b2[3]=(uint8_t)('0'+v%10);
+		b2[4]=' '; b2[5]='X'; v = g_type_cnt[3]; if(v>999) v=999;
+		b2[6]=(uint8_t)('0'+v/100); v%=100;
+		b2[7]=(uint8_t)('0'+v/10); b2[8]=(uint8_t)('0'+v%10);
+		b2[9]='\0';
+		OLED_ShowStr(0,40,b2,1);
+	}
 	t = (int16_t)(g_yaw*10.0f);			//放大10倍,保留1位小数
 	Menu_Fmt1(t,buf);
 	OLED_ShowStr(0,24,(uint8_t *)buf,2);
@@ -176,7 +269,7 @@ static void Menu_DrawGray(void)
 	OLED_ShowStr(0,32,buf,1);
 
 	//第三行小字:当前过线计数F(停下车后看是否被误计数跳段)
-	fl = Mode_GetFlag();
+	fl = flag_times;
 	n = 0;
 	buf[n++] = 'F'; buf[n++] = ':';
 	i = 0;
@@ -342,11 +435,18 @@ void Menu_Init(void)
 {
 	g_page = MENU_PAGE_MAIN;
 	g_cursor = 1;
-	g_dirty = 1;
+	g_disp_sem = 0;
 	g_live_tick = 0;
-	Menu_Draw();
+	g_imu_fps = 0;
+	g_fps_tick = HAL_GetTick();
+	g_fps_last = g_imu_angle_frames;
+	g_raw_fps = 0;
+	g_raw_last = g_imu_raw_bytes;
+	g_type_last[0]=g_type_last[1]=g_type_last[2]=g_type_last[3]=0;
+	Menu_Draw();		//上电初始化直接画一屏,运行后由显示任务按信号量刷新
 }
-//10ms调用:扫键+实时页面定时刷新
+
+//10ms调用:后台按键处理,只改菜单状态/数据并置显示信号量,不直接刷OLED
 void Menu_Task(void)
 {
 	uint8_t key;
@@ -354,9 +454,38 @@ void Menu_Task(void)
 
 	key = Key_Scan();
 
-	if(key & KEY_PB11){ Menu_Next(); g_dirty=1; }
-	if(key & KEY_PC13){ Menu_Enter(); g_dirty=1; }
+	if(key & KEY_PB11){ Menu_Next(); g_disp_sem=1; }
+	if(key & KEY_PC13){ Menu_Enter(); g_disp_sem=1; }
 
+	//每秒统计一次IMU角度帧数,反映实际输出速率(理论100帧/秒)
+	now = HAL_GetTick();
+	if((now-g_fps_tick)>=1000)
+	{
+		g_fps_tick = now;
+		g_imu_fps = (uint8_t)(g_imu_angle_frames - g_fps_last);
+		g_fps_last = g_imu_angle_frames;
+		g_raw_fps = (uint16_t)(g_imu_raw_bytes - g_raw_last);
+		g_raw_last = g_imu_raw_bytes;
+		{
+			uint16_t c0 = g_imu_cnt_gyro, c1 = g_imu_cnt_accel;
+			uint16_t c2 = g_imu_cnt_quat, c3 = g_imu_cnt_bad;
+			g_type_cnt[0]=(uint16_t)(c0-g_type_last[0]); g_type_last[0]=c0;
+			g_type_cnt[1]=(uint16_t)(c1-g_type_last[1]); g_type_last[1]=c1;
+			g_type_cnt[2]=(uint16_t)(c2-g_type_last[2]); g_type_last[2]=c2;
+			g_type_cnt[3]=(uint16_t)(c3-g_type_last[3]); g_type_last[3]=c3;
+		}
+	}
+
+	//主菜单页:定时局部刷Yaw小字,只刷page0不打断控制环
+	if(g_page==MENU_PAGE_MAIN)
+	{
+		now = HAL_GetTick();
+		if((now-g_live_tick)>=MENU_LIVE_MS)
+		{
+			g_live_tick = now;
+			Menu_RefreshYaw();
+		}
+	}
 	//IMU和灰度页需要定时刷新数据
 	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY || g_page==MENU_PAGE_TIME)
 	{
@@ -365,15 +494,17 @@ void Menu_Task(void)
 		{
 			g_live_tick = now;
 			if(g_page==MENU_PAGE_GRAY) Sensor_Read(&g_sensor);
-			g_dirty = 1;
+			g_disp_sem = 1;
 		}
 	}
+}
 
-	if(g_dirty)
-	{
-		Menu_Draw();
-		g_dirty = 0;
-	}
+//显示任务:由调度器周期调用,信号量为1才刷OLED并清0
+void Menu_DispTask(void)
+{
+	if(g_disp_sem == 0) return;
+	g_disp_sem = 0;
+	Menu_Draw();
 }
 
 uint8_t Menu_GetPage(void)
@@ -388,7 +519,7 @@ void Menu_SetUartLine(uint8_t *line0,uint8_t *line1)
 	for(i=0;i<16;i++) g_uart1[i] = (line1!=0) ? line1[i] : ' ';
 	g_uart0[16] = '\0';
 	g_uart1[16] = '\0';
-	g_dirty = 1;
+	g_disp_sem = 1;
 }
 
 void Menu_SetYaw(float yaw)

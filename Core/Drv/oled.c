@@ -31,6 +31,14 @@ void OLED_RefreshRAM(void)
 		HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[m][0],SCREEN_COLUMN,50);
 	}
 }
+
+//只刷一页(page0~7):128字节,约12ms@100kHz,主菜单局部刷Yaw不打断控制环
+void OLED_RefreshPage(uint8_t page)
+{
+	if(page >= SCREEN_PAGE_NUM) return;
+	WriteCmd(0xb0+page);WriteCmd(0x00);WriteCmd(0x10);
+	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[page][0],SCREEN_COLUMN,50);
+}
 //初始化SSD1306
 void OLED_Init(void)
 {

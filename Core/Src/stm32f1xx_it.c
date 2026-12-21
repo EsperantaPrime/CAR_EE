@@ -190,7 +190,7 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
-  //1ms时基:任务时间片管理(只对当前状态任务倒计时,到点置Run)
+  //1ms时锟斤拷:锟斤拷锟斤拷时锟斤拷片锟斤拷锟斤拷(只锟皆碉拷前状态锟斤拷锟今倒硷拷时,锟斤拷锟斤拷锟斤拷Run)
   TaskTimeSliceManage();
   /* USER CODE END SysTick_IRQn 1 */
 }
@@ -203,7 +203,7 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /* USER CODE BEGIN 1 */
-//USART1接收中断:交给HAL分发,回调在serial.c
+//USART1锟斤拷锟斤拷锟叫讹拷:锟斤拷锟斤拷HAL锟街凤拷,锟截碉拷锟斤拷serial.c
 void USART1_IRQHandler(void)
 {
 	HAL_UART_IRQHandler(&huart1);

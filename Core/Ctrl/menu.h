@@ -15,6 +15,7 @@
 
 void Menu_Init(void);
 void Menu_Task(void);
+void Menu_DispTask(void);	//显示任务:信号量=1才刷OLED
 uint8_t Menu_GetPage(void);
 void Menu_SetUartLine(uint8_t *line0,uint8_t *line1);
 void Menu_SetYaw(float yaw);

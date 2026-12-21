@@ -3,7 +3,7 @@
   ******************************************************************************
   * @file    usart.c
   * @brief   This file provides code for the configuration
-  *          of the¡¢ USART instances.
+  *          of theï¿½ï¿½ USART instances.
   ******************************************************************************
   * @attention
   *
@@ -24,19 +24,19 @@
 #include <stdio.h>
 #include "serial.h"
 
-//printfÖØ¶¨Ïòµ½USART1,×èÈû·¢ËÍ,\n×Ô¶¯²¹\r
+//printfï¿½Ø¶ï¿½ï¿½ï¿½USART1,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½,\nï¿½Ô¶ï¿½ï¿½ï¿½\r
 int fputc(int ch, FILE *f)
 {
 	uint8_t d;
 
-	if(ch=='\n')			//»»ÐÐÇ°²¹»Ø³µ,´®¿ÚÖúÊÖ²ÅÕý³£»»ÐÐ
+	if(ch=='\n')			//ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½Ø³ï¿½,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	{
 		d = '\r';
 		HAL_UART_Transmit(&huart1,&d,1,0xFFFF);
 	}
 	d = (uint8_t)ch;
 	HAL_UART_Transmit(&huart1,&d,1,0xFFFF);
-	return ch;				//±ØÐë·µ»Øch,·ñÔò¿âÈÏÎª·¢ËÍÊ§°Ü
+	return ch;				//ï¿½ï¿½ï¿½ë·µï¿½ï¿½ch,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)

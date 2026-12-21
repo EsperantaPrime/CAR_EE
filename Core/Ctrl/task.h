@@ -4,6 +4,12 @@
 
 #include "main.h"
 
+//1=只走直线(角度环PD调参用):不发车剧本、关循迹修正,固定目标0度左右同速一直跑
+//调好角度环后改0恢复H题完整剧本与循迹
+#define TASK_STRAIGHT_ONLY	1
+
+extern uint16_t flag_times;		//过线次数,全局只读
+
 //任务状态
 typedef enum
 {
