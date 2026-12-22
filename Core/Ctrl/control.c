@@ -23,7 +23,7 @@
 //===============================================================
 
 //单轴航向模块(5字节短帧0xBB)直接输出航向角Yaw,不再取Roll
-//右转应为正:实测若右转时Yaw变小,把IMU_YAW_SIGN改成1.0f
+//右转应为正:若实测右转时Yaw变小,把IMU_YAW_SIGN改成-1.0f反号
 #define IMU_YAW_SIGN	1.0f
 static float Imu_Yaw(void)
 {
@@ -39,7 +39,7 @@ static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 //左右轮PID实例
 static PID g_pid_left;
 static PID g_pid_right;
-//12路传感器采样数据
+//11路传感器采样数据
 static Sensor_Data g_sensor;
 
 static float target_angle_target = 0.0f;  //目标航向,单位度
