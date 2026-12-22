@@ -39,10 +39,8 @@ static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 //左右轮PID实例
 static PID g_pid_left;
 static PID g_pid_right;
-#if TASK_STRAIGHT_ONLY == 0
 //12路传感器采样数据
 static Sensor_Data g_sensor;
-#endif
 
 static float target_angle_target = 0.0f;  //目标航向,单位度
 static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
@@ -139,12 +137,8 @@ void Control_Task(void)
 		return;
 	}
 
-#if TASK_STRAIGHT_ONLY == 0
 	Sensor_Read(&g_sensor);
 	correct = Line_GetCorrection(&g_sensor);
-#else
-	correct = 0;		//直线调角度环:关循迹修正
-#endif
 
 	//角度环:奇数段或调整段使能时生效
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
