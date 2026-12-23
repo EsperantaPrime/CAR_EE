@@ -22,3 +22,6 @@ Desktop.ini
 # Keil 构建日志/链接产物(不纳入版本管理)
 MDK-ARM/HAL_Study_7_EE/*.htm
 MDK-ARM/HAL_Study_7_EE/*.lnp
+
+# Office 临时锁文件
+~$*
