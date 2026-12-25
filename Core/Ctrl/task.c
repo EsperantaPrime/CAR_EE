@@ -3,9 +3,6 @@
 #include "control.h"
 #include "sensor.h"
 
-//圈数:1圈=4次过线边沿(进/出两段弧),4圈=16边沿,初值1→stop=1+4*LAPS
-#define TASK_LAPS	4
-#define TASK_STOP_FLAG	(1 + 4 * TASK_LAPS)
 //直线段目标速度,单位:每10ms编码器脉冲数
 #define TASK_SPEED_STRAIGHT	30
 //调整段目标速度,单位:每10ms编码器脉冲数
@@ -104,12 +101,6 @@ void Task_Task(void)
 		case TASK_RUN:
 			Mode_Update(act_sensor.present);	//运行中才检测过线
 			flag = flag_times;
-			if(flag >= TASK_STOP_FLAG)
-			{
-				Control_SetTarget(0,0);	//到终点(第TASK_STOP_FLAG次过线边沿),停车
-				act_state = TASK_DONE;
-				break;
-			}
 
 			//只在刚进新段时下角度命令,避免每拍清零微分基准
 			if(flag != last_seg)
