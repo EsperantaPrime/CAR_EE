@@ -22,6 +22,12 @@
 #define ANG_KD	(-20.0f)
 //===============================================================
 
+//==== 速度环参数入口:改下面三个宏,重新编译烧录 ====
+//原Ki=2按3m标定反推起步时间常数约2s,加速段拖尾;Ki=20缩短到约0.5s
+#define VEL_KP	(5.0f)
+#define VEL_KI	(20.0f)
+#define VEL_KD	(0.0f)
+
 //单轴航向模块(5字节短帧0xBB)直接输出航向角Yaw,不再取Roll
 //右转应为正:若实测右转时Yaw变小,把IMU_YAW_SIGN改成-1.0f反号
 #define IMU_YAW_SIGN	1.0f
@@ -31,8 +37,8 @@ static float Imu_Yaw(void)
 }
 
 //角度环参数:PD值取上面的宏ANG_KP/ANG_KD,EEPROM旧参数作废
-//速度环已空载标定:5/2/0
-Param_t g_param = {ANG_KP,ANG_KD, 5.0f,2.0f,0.0f};
+//速度环默认参数:见上方VEL_KP/VEL_KI/VEL_KD
+Param_t g_param = {ANG_KP,ANG_KD,VEL_KP,VEL_KI,VEL_KD};
 static const uint16_t PARAM_ADDR = 0;	//EEPROM存储起始地址
 
 
@@ -77,10 +83,10 @@ static int16_t Angle_GetOffset(void)
 void Control_Init(void)
 {
 	Key_Init();
-	//增量式PID参数,速度环已空载标定:Kp=5,Ki=2,Kd=0
+	//增量式PID参数,速度环默认:VEL_KP/VEL_KI/VEL_KD
 	//输出下限0只前进(禁止负速度/反转),上限999
-	PID_Init(&g_pid_left,5.0f,2.0f,0.0f,0.0f,999.0f);
-	PID_Init(&g_pid_right,5.0f,2.0f,0.0f,0.0f,999.0f);
+	PID_Init(&g_pid_left,VEL_KP,VEL_KI,VEL_KD,0.0f,999.0f);
+	PID_Init(&g_pid_right,VEL_KP,VEL_KI,VEL_KD,0.0f,999.0f);
 	Param_Load();		//上电加载EEPROM里调好的参数
 
 	//启动两路PWM输出,TIM4_CH3=PB8左轮,TIM4_CH4=PB9右轮
