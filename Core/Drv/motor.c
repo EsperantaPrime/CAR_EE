@@ -2,11 +2,14 @@
 #include "motor.h"
 #include "tim.h"
 
-//PWM比较值上限
+//PID输出量程上限(0~999)
 #define MOTOR_PWM_MAX		999
 
-//启动死区
-#define MOTOR_DEAD_ZONE		150
+//TIM4 ARR值(32MHz/4/800=10kHz)
+#define MOTOR_PWM_TOP		799
+
+//启动死区:15%*800=120,同原150/999
+#define MOTOR_DEAD_ZONE		120
 
 //限幅
 static int16_t Motor_Limit(int16_t pwm)
@@ -26,7 +29,7 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 	if(duty > 0)
 	{
 		//线性映射
-		duty = MOTOR_DEAD_ZONE + (MOTOR_PWM_MAX - MOTOR_DEAD_ZONE) * duty / MOTOR_PWM_MAX;
+		duty = MOTOR_DEAD_ZONE + (MOTOR_PWM_TOP - MOTOR_DEAD_ZONE) * duty / MOTOR_PWM_MAX;
 	}
 
 	//实测物理接线左右反:软件left对应物理左轮=CH4/PB9+PB12/PB13
