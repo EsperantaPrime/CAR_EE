@@ -48,7 +48,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define MAIN_DEBUG_OLED		1	//1=绕开菜单,OLED实时显示调试数据;0=原菜单模式
-#define ENCODER_TEST		0	//1=编码器测试模式(电机刹车,OLED显示编码器计数/原始电平)
+#define ENCODER_TEST		1	//1=编码器测试模式(电机刹车,OLED显示编码器计数/原始电平)
 #define MOTOR_TEST		0	//1=电机+编码器联合测试(开环PWM);0=速度环闭环调试
 
 /* USER CODE END PD */
