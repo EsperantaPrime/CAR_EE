@@ -5,7 +5,7 @@
 #include "sensor.h"
 
 //循迹增量式PID:误差e=position/1000(单位:路,约-4.5~+5.5)
-#define LINE_KP        6.0f	//比例:误差变化1路 → 一次多修6脉冲(实车调定)
+#define LINE_KP        10.0f	//比例:误差变化1路 → 一次多修10脉冲(实车调定)
 #define LINE_KI        45.0f	//积分:稳态偏差累积修正(乘周期dt),实车调定
 #define LINE_KD        0.0f	//微分:数字灰度下保持0,避免放大量化跳变
 #define LINE_PERIOD    0.01f	//控制周期10ms
