@@ -46,16 +46,12 @@ static void SysTask_Disp(void)
 
 static uint8_t s_paused = 0;	//1=已切离主菜单并停车
 
-//10ms:主菜单页跑闭环(剧本+控制);切入子菜单立即停车,回主菜单重新待机1s后发车
+//10ms:主菜单页跑闭环(剧本+控制);切入子菜单立即停车,回主菜单沿用原零位/原段继续
 static void SysTask_Run(void)
 {
 	if(Menu_GetPage() == MENU_PAGE_MAIN)
 	{
-		if(s_paused)
-		{
-			s_paused = 0;
-			Task_Init();		//回到待机,1s后重新取Yaw零位并发车
-		}
+		if(s_paused) s_paused = 0;	//只解除暂停,不Task_Init/不重新校零,原段原零位继续
 		Task_Task();
 		Control_Task();
 	}
@@ -109,7 +105,8 @@ static void Sys_ImuSetRate100Hz(void)
 }
 
 //上电零偏校准开关:1=每次上电静置10s做零偏校准(模块保存),验证完后改0可省去等待
-#define IMU_CALIB_ON_BOOT	1
+//模块校准结果已SAVE到内部,不是每次上电都必须重做,改0跳过11s等待
+#define IMU_CALIB_ON_BOOT	0
 
 //上电IMU零偏校准:单轴模块CALSE(0x01)写1进入,静置10s自动完成并回写零偏,再保存
 static void Sys_ImuBiasCal(void)
