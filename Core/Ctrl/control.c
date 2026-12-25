@@ -189,7 +189,16 @@ void Control_Task(void)
 	}
 
 	Sensor_Read(&g_sensor);
-	correct = Line_GetCorrection(&g_sensor);
+	//直线段(奇数段):灰度只用于过线检测,循迹不参与纠正;弧线段(偶数段)恢复循迹
+	if((flag_times % 2) != 0)
+	{
+		Line_Reset();		//清循迹积分,防止进弧线时带着直线段历史值跳变
+		correct = 0;
+	}
+	else
+	{
+		correct = Line_GetCorrection(&g_sensor);
+	}
 
 	//角度环:奇数段或调整段使能时生效
 	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
