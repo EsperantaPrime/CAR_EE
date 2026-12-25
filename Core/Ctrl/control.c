@@ -31,9 +31,48 @@
 //单轴航向模块(5字节短帧0xBB)直接输出航向角Yaw,不再取Roll
 //右转应为正:若实测右转时Yaw变小,把IMU_YAW_SIGN改成-1.0f反号
 #define IMU_YAW_SIGN	1.0f
-static float Imu_Yaw(void)
+//IMU突变保护:单次采样跳变超过"最小阈值+每ms允许转角*间隔"判为模块复位/异常,
+//保持上次有效Yaw(冻结角度环),防Yaw突然归0导致角度环满舵大拐
+#define YAW_JUMP_MIN	20.0f	//单次最小判突变量,单位度
+#define YAW_JUMP_RATE	0.4f	//每ms允许的正常转角,0.4度/ms=400度/s
+static uint8_t s_yaw_valid = 0;		//1=已有上次有效Yaw
+static float s_yaw_last = 0.0f;		//上次有效Yaw(带符号)
+static uint32_t s_yaw_tick = 0;		//上次采样时刻ms
+static float Imu_YawRaw(void)
 {
 	return IMU_YAW_SIGN * Yaw();
+}
+//过滤器基准对齐当前原始Yaw:上电首次/重新校零发车时调用
+static void Imu_YawSync(void)
+{
+	s_yaw_last = Imu_YawRaw();
+	s_yaw_tick = HAL_GetTick();
+	s_yaw_valid = 1;
+}
+static float Imu_Yaw(void)
+{
+	float raw,d,limit;
+	uint32_t now,dt;
+
+	if(s_yaw_valid == 0)
+	{
+		Imu_YawSync();
+		return s_yaw_last;
+	}
+	raw = Imu_YawRaw();
+	now = HAL_GetTick();
+	dt = now - s_yaw_tick;
+	s_yaw_tick = now;
+	d = raw - s_yaw_last;
+	if(d > 180.0f) d -= 360.0f;	//跨±180取最短角差
+	if(d < -180.0f) d += 360.0f;
+	limit = YAW_JUMP_MIN + YAW_JUMP_RATE * (float)dt;
+	if(d > limit || d < -limit)
+	{
+		return s_yaw_last;	//突变:不采纳,保持上次有效值
+	}
+	s_yaw_last = raw;
+	return raw;
 }
 
 //角度环参数:PD值取上面的宏ANG_KP/ANG_KD,EEPROM旧参数作废
@@ -71,6 +110,8 @@ static int16_t Angle_GetOffset(void)
 	if(bias > 180.0f) bias -= 360.0f;
 
 	rate = bias - last_bias;                  //微分项
+	if(rate > 180.0f) rate -= 360.0f;         //误差跨±180取最短角差,防微分踢动
+	if(rate < -180.0f) rate += 360.0f;
 	last_bias = bias;
 
 	out = g_param.angle_kp*bias + g_param.angle_kd*rate;	//PD
@@ -209,7 +250,8 @@ void Control_FlushEncoder(void)
 //航向取零:把当前Yaw记为零位,并清角度环微分基准
 void Control_SetYawZero(void)
 {
-	yaw_zero = Imu_Yaw();
+	Imu_YawSync();			//重新校零:过滤器基准对齐当前原始Yaw,解除冻结
+	yaw_zero = s_yaw_last;
 	last_bias = 0.0f;
 }
 
