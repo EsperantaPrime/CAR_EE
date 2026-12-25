@@ -97,6 +97,8 @@ static int16_t g_target_left = 0;
 static int16_t g_target_right = 0;
 static int16_t g_actual_left = 0;
 static int16_t g_actual_right = 0;
+static int16_t g_dbg_offset = 0;	//最近一拍角度环差速,调试显示offset
+static int16_t g_dbg_correct = 0;	//最近一拍循迹修正,调试显示correct
 static uint32_t g_ctrl_last_ms = 0;	//上次速度环执行时刻,识别长阻塞(OLED刷屏等)
 
 
@@ -180,6 +182,8 @@ void Control_Task(void)
 		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 		Line_Reset();
+		g_dbg_offset = 0;
+		g_dbg_correct = 0;
 		Motor_SetPWM(0,0);
 		return;
 	}
@@ -194,6 +198,8 @@ void Control_Task(void)
 	//差速叠加:左减右加(角度),左加右减(循迹)
 	target_left  = g_target_left  - offset + correct;
 	target_right = g_target_right + offset - correct;
+	g_dbg_offset = offset;		//调试显示:角度环差速
+	g_dbg_correct = correct;	//调试显示:循迹修正
 
 	cnt_left  = Encoder_ReadClear(left);
 	cnt_right = Encoder_ReadClear(right);
@@ -364,4 +370,15 @@ int16_t Control_GetActualRight(void)
 float Control_GetAngleTarget(void)
 {
 	return target_angle_target;
+}
+
+//调试用:读最近一拍角度环差速(负=左快右慢,正=右快左慢)
+int16_t Control_GetOffset(void)
+{
+	return g_dbg_offset;
+}
+//调试用:读最近一拍循迹修正
+int16_t Control_GetCorrect(void)
+{
+	return g_dbg_correct;
 }

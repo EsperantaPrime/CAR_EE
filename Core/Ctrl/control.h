@@ -50,5 +50,8 @@ int16_t Control_GetTargetRight(void);
 //调试用:读左右轮本周期实测速度
 int16_t Control_GetActualLeft(void);
 int16_t Control_GetActualRight(void);
+//调试用:读最近一拍角度环差速/循迹修正(定位左右差速来源)
+int16_t Control_GetOffset(void);
+int16_t Control_GetCorrect(void);
 
 #endif

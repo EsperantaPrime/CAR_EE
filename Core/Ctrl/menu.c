@@ -4,6 +4,7 @@
 #include "key.h"
 #include "sensor.h"
 #include "task.h"	//灰度页显示当前过线计数
+#include "control.h"	//灰度页显示角度环/循迹差速
 
 #define MENU_ROW		16		//每项16行,字库只有16x16一种字号
 #define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
@@ -198,12 +199,24 @@ static void Menu_DrawGray(void)
 	buf[n] = '\0';
 	OLED_ShowStr(0,32,buf,1);
 
-	//第三行小字:当前过线计数F(停下车后看是否被误计数跳段)
+	//第三行小字:F过线计数 O角度环差速 C循迹修正(定位左右差速来源)
 	fl = flag_times;
 	n = 0;
 	buf[n++] = 'F'; buf[n++] = ':';
 	i = 0;
 	do { tmp[i++] = (uint8_t)('0' + fl%10); fl /= 10; }while(fl && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n++] = ' '; buf[n++] = 'O'; buf[n++] = ':';
+	v = Control_GetOffset();
+	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n++] = ' '; buf[n++] = 'C'; buf[n++] = ':';
+	v = Control_GetCorrect();
+	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
 	while(i > 0) buf[n++] = tmp[--i];
 	buf[n] = '\0';
 	OLED_ShowStr(0,40,buf,1);
