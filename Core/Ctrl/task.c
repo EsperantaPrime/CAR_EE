@@ -13,12 +13,21 @@
 #define TASK_ANGLE_C	140.0f		//余3直冲目标角
 #define TASK_ANGLE_D	210.0f		//余0调整目标角,210度
 
+//起点线判定窗口:发车后走满该里程内压到的线才当起点线(不计过线);超出还没压到则视为无起点线
+#define TASK_SYNC_WINDOW	5000	//约69cm(7244脉冲/米),小于直道100cm,不会把弧线入口当起点线
+
+//直道漏检兜底:对齐后直道走满约105%长度仍没压到线,强制切下一段(偶数段开循迹)
+#define TASK_STRAIGHT_FALLBACK	7600	//直道100cm约7244脉冲,留5%余量
+
 //路段计数:全局供控制/显示/遥测读
 uint16_t flag_times;		//过线次数,初值1=起点直线段
-static uint8_t last_line;	//上次压线状态,用于边沿检测
-static uint8_t chg_cnt;		//状态变化连续计数,用于消抖
-static uint8_t ignore_edge;	//1=起点压线,离开起点线的首个边沿不算过线
-static Sensor_Data act_sensor;	//本拍采样,只为取present喂路段计数
+static uint8_t last_line;	//上一拍是否在线上
+static uint8_t sync_stage;	//起点对齐:0=等起点线,1=已压起点线等离开,2=正常过线计数
+static uint8_t release_cnt;	//离开线连续拍数,2拍确认防抖动
+static uint8_t skip_press;	//兜底切段后忽略下一次压线,防重复计数
+static uint8_t aligned;		//1=起点线已对齐,直道里程兜底才生效
+static uint32_t seg_pulses;	//本段累计编码器脉冲(左右平均)
+static Sensor_Data act_sensor;	//本拍采样
 static uint16_t last_seg;		//上次过线计数,用于检测进新段
 
 static TaskState_t act_state;		//当前任务状态
@@ -29,41 +38,94 @@ static void Mode_Init(void)
 {
 	flag_times = 1;
 	last_line = 0;
-	chg_cnt = 0;
-	ignore_edge = 0;
+	sync_stage = 0;
+	release_cnt = 0;
+	skip_press = 0;
+	aligned = 0;
+	seg_pulses = 0;
 }
 
-//发车时同步基准:当前压线状态只作起点,不算一次过线
-static void Mode_Sync(uint8_t present)
+//发车对齐:发车已压起点线就等离开,没压就等首次压到起点线,两步都不计过线
+static void Mode_Sync(const Sensor_Data *d)
 {
-	last_line = present;
-	chg_cnt = 0;
-	ignore_edge = (present != 0) ? 1 : 0;	//起点压线:离开那一下不计
+	uint8_t pressed = (d->count >= 1) ? 1 : 0;
+
+	last_line = pressed;
+	release_cnt = 0;
+	skip_press = 0;
+	aligned = 0;
+	seg_pulses = 0;
+	sync_stage = (pressed != 0) ? 1 : 0;
 }
 
-//边沿检测:压线状态连续2拍(20ms)与基准不同才计一次过线,防上电/噪声误触发
-static void Mode_Update(uint8_t present)
+//过线检测:压线至少2路算压线(1拍确认),全0路算离开(2拍确认);起点线压/离都不计数
+static void Mode_Update(const Sensor_Data *d)
 {
-	if(present != last_line)
+	uint8_t pressed,released;
+
+	if(sync_stage == 0)
 	{
-		chg_cnt++;
-		if(chg_cnt >= 2)
+		//等起点线:首次压到线(≥1路)只作对齐,不计数
+		if(d->count >= 1)
 		{
-			if(ignore_edge)
+			sync_stage = 1;
+			last_line = 1;
+			release_cnt = 0;
+		}
+		return;
+	}
+	if(sync_stage == 1)
+	{
+		//已压起点线:等离开(连续2拍全0),离开不计数
+		if(d->count == 0)
+		{
+			release_cnt++;
+			if(release_cnt >= 2)
 			{
-				ignore_edge = 0;	//忽略起点压线离开的首个边沿
+				sync_stage = 2;
+				aligned = 1;
+				last_line = 0;
+				release_cnt = 0;
+				seg_pulses = 0;	//直道里程从起点线开始量
 			}
-			else
-			{
-				flag_times++;
-			}
-			last_line = present;
-			chg_cnt = 0;
+		}
+		else
+		{
+			release_cnt = 0;
+		}
+		return;
+	}
+
+	//正常过线计数
+	pressed = (d->count >= 2) ? 1 : 0;
+	released = (d->count == 0) ? 1 : 0;
+
+	if(pressed && last_line == 0)
+	{
+		if(skip_press)
+		{
+			skip_press = 0;		//兜底已切段,这条是补检到的线,不重复计
+		}
+		else
+		{
+			flag_times++;
+		}
+		last_line = 1;
+		release_cnt = 0;
+	}
+	else if(released && last_line == 1)
+	{
+		release_cnt++;
+		if(release_cnt >= 2)
+		{
+			flag_times++;
+			last_line = 0;
+			release_cnt = 0;
 		}
 	}
 	else
 	{
-		chg_cnt = 0;
+		release_cnt = 0;
 	}
 }
 
@@ -80,6 +142,7 @@ void Task_Init(void)
 void Task_Task(void)
 {
 	int16_t left,right;
+	int16_t al,ar;
 	uint16_t flag;
 	float yaw;
 
@@ -92,20 +155,46 @@ void Task_Task(void)
 			if(HAL_GetTick()-start_ms >= 1000)
 			{
 				Control_SetYawZero();	//发车瞬间取当前朝向为0度
-				Mode_Sync(act_sensor.present);	//起点压线状态作基准,不算过线
+				Mode_Sync(&act_sensor);	//起点线对齐:压线等离开,没压等首次压到线,都不计过线
 				act_state = TASK_RUN;
 			}
 			Control_SetTarget(0,0);
 			break;
 
 		case TASK_RUN:
-			Mode_Update(act_sensor.present);	//运行中才检测过线
+			//本段里程累计:上一拍左右实测脉冲取平均
+			al = Control_GetActualLeft();
+			ar = Control_GetActualRight();
+			if(al < 0) al = -al;
+			if(ar < 0) ar = -ar;
+			seg_pulses += (uint32_t)((al + ar) / 2);
+
+			//等起点线阶段走满对齐窗口仍没压到线:视为场地无起点线,直接进入正常计数(里程不清零)
+			if(sync_stage == 0 && seg_pulses >= TASK_SYNC_WINDOW)
+			{
+				sync_stage = 2;
+				aligned = 1;
+				last_line = 0;
+				release_cnt = 0;
+			}
+
+			Mode_Update(&act_sensor);	//起点线对齐 + 过线计数
 			flag = flag_times;
+
+			//直道漏检兜底:对齐后直道走满105%仍没压到线,强制切下一段(变偶数段开循迹)
+			if(aligned && (flag % 2) == 1 && seg_pulses >= TASK_STRAIGHT_FALLBACK)
+			{
+				flag_times++;
+				skip_press = 1;		//切段后补检到的线不重复计数
+				seg_pulses = 0;
+				flag = flag_times;
+			}
 
 			//只在刚进新段时下角度命令,避免每拍清零微分基准
 			if(flag != last_seg)
 			{
 				last_seg = flag;
+				seg_pulses = 0;		//新段里程从0量
 				switch(flag%4)
 				{
 					case 1:	//直冲:40度,正常角度环
