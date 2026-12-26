@@ -12,7 +12,6 @@
 #include "task.h"
 #include "eeprom.h"
 #include <string.h>
-#include <stdlib.h>
 
 #define ANGLE_LIMIT     10
 //==== 角度环PD调参入口:改下面两个宏,重新编译烧录,不用串口 ====

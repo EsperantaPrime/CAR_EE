@@ -190,7 +190,7 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
-  //1ms时锟斤拷:锟斤拷锟斤拷时锟斤拷片锟斤拷锟斤拷(只锟皆碉拷前状态锟斤拷锟今倒硷拷时,锟斤拷锟斤拷锟斤拷Run)
+  //1ms时基:任务表时间片倒计时(只对当前状态的任务减1,到点置Run)
   TaskTimeSliceManage();
 	Control_1msTick();	//1ms分频:每10次执行Control_Task(定时中断控环)
   /* USER CODE END SysTick_IRQn 1 */

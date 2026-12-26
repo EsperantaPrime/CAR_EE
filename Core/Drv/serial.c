@@ -3,8 +3,8 @@
 #include "usart.h"
 #include "serial.h"
 
-char Serial_RxPacket[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];
-volatile uint8_t Serial_RxCount = 0;
+static char Serial_RxPacket[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];
+static volatile uint8_t Serial_RxCount = 0;
 
 static uint8_t s_rx_byte;			//HAL单字节接收缓冲
 static uint8_t s_rx_state;			//0=正常收,1=丢弃本行
@@ -60,7 +60,7 @@ void Serial_Init(void)
 	Serial_StartRx();
 }
 
-void Serial_SendByte(uint8_t Byte)
+static void Serial_SendByte(uint8_t Byte)
 {
 	HAL_UART_Transmit(&huart1,&Byte,1,0xFFFF);
 }

@@ -10,8 +10,7 @@ static void I2C_WriteByte(uint8_t addr,uint8_t data)
 {
 	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,addr,I2C_MEMADD_SIZE_8BIT,&data,1,10);
 }
-void WriteCmd(uint8_t cmd){ I2C_WriteByte(0x00,cmd); }
-void WriteDat(uint8_t dat){ I2C_WriteByte(0x40,dat); }
+static void WriteCmd(uint8_t cmd){ I2C_WriteByte(0x00,cmd); }
 
 //清显存
 void OLED_ClearRAM(void)
@@ -57,7 +56,7 @@ void OLED_Init(void)
 	OLED_RefreshRAM();
 }
 //画点:x为0~127,y为0~63
-void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel)
+static void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel)
 {
 	if(x>=0 && x<SCREEN_COLUMN && y>=0 && y<SCREEN_ROW)
 	{

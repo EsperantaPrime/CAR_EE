@@ -5,10 +5,10 @@
 //PID输出量程上限(0~999)
 #define MOTOR_PWM_MAX		999
 
-//TIM4 ARR值(32MHz/4/800=10kHz)
+//TIM4 ARR值(64MHz/4/800=20kHz)
 #define MOTOR_PWM_TOP		799
 
-//启动死区:15%*800=120,同原150/999
+//启动死区:约15%占空比,同原150/999
 #define MOTOR_DEAD_ZONE		120
 
 //限幅

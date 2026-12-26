@@ -3,10 +3,8 @@
 #include "control.h"
 #include "sensor.h"
 
-//直线段目标速度,单位:每10ms编码器脉冲数
-#define TASK_SPEED_STRAIGHT	30
-//调整段目标速度,单位:每10ms编码器脉冲数
-#define TASK_SPEED_CURVE	30
+//目标速度,单位:每10ms编码器脉冲数(直道/弧线共用)
+#define TASK_SPEED	30
 
 //直冲段目标角:实测弧线有效半径比标称40小约4.5cm,按35.5算(直径71),间距100
 //对角线方位=atan(71/100)=35.37度;半径每小1cm角度约减0.73度
@@ -145,7 +143,6 @@ void Task_Init(void)
 //10ms周期调度
 void Task_Task(void)
 {
-	int16_t left,right;
 	int16_t al,ar;
 	uint16_t flag;
 	float yaw;
@@ -240,22 +237,8 @@ void Task_Task(void)
 					break;
 			}
 
-			//速度按奇偶给,和角度剧本独立
-			if(flag_times % 2 == 1)
-			{
-				left = TASK_SPEED_STRAIGHT;
-				right = TASK_SPEED_STRAIGHT;
-			}
-			else
-			{
-				left = TASK_SPEED_CURVE;
-				right = TASK_SPEED_CURVE;
-			}
-			Control_SetTarget(left,right);
-			break;
-
-		case TASK_DONE:
-			Control_SetTarget(0,0);	//终点保持停车,重新经子菜单/复位后从IDLE开始
+			//速度与角度剧本独立,直道/弧线统一恒速
+			Control_SetTarget(TASK_SPEED,TASK_SPEED);
 			break;
 
 		default:

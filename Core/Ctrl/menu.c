@@ -63,7 +63,6 @@ static Sensor_Data g_sensor;	//灰度页数据
 static uint8_t g_uart0[17] = "waiting...";
 static uint8_t g_uart1[17] = "\0";
 
-//IMU加速度占位值,以后由imu.c替换
 static float g_yaw;			//航向角(Yaw)
 static uint8_t g_lang;			//语言选择:0=Chinese,1=English
 

@@ -9,7 +9,7 @@
 #define LINE_KI        30.0f	//积分:稳态偏差累积修正(乘周期dt),实车调定
 #define LINE_KD        0.0f	//微分:数字灰度下保持0,避免放大量化跳变
 #define LINE_PERIOD    0.01f	//控制周期10ms
-#define LINE_CORR_MAX  50	//修正限幅±60:弯角满修正时内轮停转、外轮提速
+#define LINE_CORR_MAX  50	//修正限幅±50:弯角满修正时内轮停转、外轮提速
 
 //算循迹修正(增量式PID):正值右转,负值左转,丢线返回0
 int16_t Line_GetCorrection(Sensor_Data *data);

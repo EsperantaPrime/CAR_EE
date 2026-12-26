@@ -10,8 +10,7 @@ extern uint16_t flag_times;		//过线次数,全局只读
 typedef enum
 {
 	TASK_IDLE,		//待机,电机不动
-	TASK_RUN,		//运行中,按路段给速度
-	TASK_DONE,		//到达终点(flag>=17),保持停车
+	TASK_RUN		//运行中,按路段给速度
 } TaskState_t;
 
 void Task_Init(void);

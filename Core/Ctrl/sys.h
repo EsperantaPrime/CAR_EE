@@ -10,9 +10,7 @@
 typedef enum
 {
 	SYS_STA_INIT = 0,		//初始化
-	SYS_STA_RUN,			//运行:H题完整功能
-	// --------
-	SYS_STA_MAX_NUM			//状态机最大状态数
+	SYS_STA_RUN				//运行:H题完整功能
 } SYS_FLAG_STA_E;
 
 extern SYS_FLAG_STA_E g_eSysFlagManage;		//状态机标志位

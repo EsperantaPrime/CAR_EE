@@ -1,27 +1,11 @@
-//硬件层:六轴IMU(厂家Gyro.c的HAL适配版),USART2 PA2/PA3 115200bps
-//协议解析/数据换算/取数/校准函数保持厂家原样,仅把标准库硬件访问换成HAL
+//硬件层:单轴航向模块(USART2 PA2/PA3 115200bps),只解析5字节Yaw帧
 #include "imu.h"
 #include "usart.h"
-#include <string.h>
 
-/*============================================================================
- * 六轴传感器数据全局变量定义
- *===========================================================================*/
-
-// 角度数据
-struct SAngle stcAngle = {0};
-
-// 角速度数据
-struct SGyro stcGyro = {0};
-
-// 加速度数据
-struct SAccel stcAccel = {0};
-
-// 四元数数据
-struct SQuat stcQuat = {0};
+static float s_yaw = 0.0f;	//航向角,单位度 -180~180
 
 //串口2初始化:USART2硬件配置由CubeMX的MX_USART2_UART_Init完成(115200),这里配NVIC并开接收中断
-void uart2_init(u32 bound)
+void uart2_init(uint32_t bound)
 {
 	(void)bound;	//波特率由MX_USART2_UART_Init设置
 	HAL_NVIC_SetPriority(USART2_IRQn,2,2);
@@ -29,184 +13,44 @@ void uart2_init(u32 bound)
 	__HAL_UART_ENABLE_IT(&huart2,UART_IT_RXNE);
 }
 
-
-/****************************************************************************** 
- * 向串口2发送一个字节 
-******************************************************************************/ 
-void USART2_SendByte(uint8_t byte)
+//单轴模块5字节短帧:0x5A + TYPE + DATA_L + DATA_H + SUM(前4字节和低8位)
+//TYPE:0xAA=Z轴角速度(未使用) 0xBB=航向角Yaw(/32768*180°)
+static void CopeSerial2Data(unsigned char ucData)
 {
-    HAL_UART_Transmit(&huart2, &byte, 1, 0xFFFF);
+	static unsigned char ucRxBuffer[5];
+	static unsigned char ucRxCnt = 0;
+	unsigned char sum;
+
+	if (ucRxCnt == 0 && ucData != 0x5A) return;	//未收帧且非帧头,直接丢
+	ucRxBuffer[ucRxCnt++] = ucData;
+	if (ucRxCnt < 5) return;	//等满5字节
+
+	ucRxCnt = 0;
+	sum = (unsigned char)(ucRxBuffer[0] + ucRxBuffer[1] + ucRxBuffer[2] + ucRxBuffer[3]);
+	if (sum != ucRxBuffer[4]) return;	//校验失败丢弃
+
+	if (ucRxBuffer[1] == 0xBB)	//角度帧:航向角Yaw
+	{
+		short yaw = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
+		s_yaw = (float)yaw / 32768.0f * 180.0f;
+	}
 }
 
-
-/****************************************************************************** 
- * 向串口2发送字节包 
-******************************************************************************/ 
-void SART2_SendBytes(uint8_t* data, uint32_t len)
-{
-    uint32_t i;
-    for(i = 0; i < len; i++)
-    {
-        USART2_SendByte(data[i]);   
-    }
-}
-
-
-/******************************************************************************
- * 数据解析函数：单轴模块5字节短帧(2026-12-21实测,与厂家手册11字节帧不同)
- * 帧格式：0x5A + TYPE + DATA_L + DATA_H + SUM(前4字节和低8位)
- * TYPE：0xAA=Z轴角速度(/32768*2000°/s)  0xBB=航向角Yaw(/32768*180°)
- ******************************************************************************/
-void CopeSerial2Data(unsigned char ucData)
-{
-    static unsigned char ucRxBuffer[5];
-    static unsigned char ucRxCnt = 0;
-    unsigned char sum;
-
-    if (ucRxCnt == 0 && ucData != 0x5A) return;  //未收帧且非帧头,直接丢
-    ucRxBuffer[ucRxCnt++] = ucData;
-    if (ucRxCnt < 5) return;  //等满5字节
-
-    ucRxCnt = 0;
-    sum = (unsigned char)(ucRxBuffer[0] + ucRxBuffer[1] + ucRxBuffer[2] + ucRxBuffer[3]);
-    if (sum != ucRxBuffer[4]) return;  //校验失败丢弃
-
-    if (ucRxBuffer[1] == 0xBB)  //角度帧:航向角Yaw
-    {
-        short yaw = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
-        stcAngle.Yaw = (float)yaw / 32768.0f * 180.0f;
-    }
-    else if (ucRxBuffer[1] == 0xAA)  //角速度帧:Z轴角速度
-    {
-        short wz = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
-        stcGyro.wz = (float)wz / 32768.0f * 2000.0f;
-    }
-}
-
-/******************************************************************************
- * 返回当前Yaw角（Z轴角度），单位°，范围 -180 ~ 180
-******************************************************************************/
+//返回当前Yaw角(Z轴角度),单位°,范围-180~180
 float Yaw(void)
 {
-   return stcAngle.Yaw;
-}
-/******************************************************************************
- * 返回横滚角（单位：°），范围 -180 ~ 180
-******************************************************************************/
-float Roll(void)
-{
-    return stcAngle.Roll;
+	return s_yaw;
 }
 
-/******************************************************************************
- * 返回俯仰角（单位：°），范围 -180 ~ 180
-******************************************************************************/
-float Pitch(void)
-{
-    return stcAngle.Pitch;
-}
-
-/******************************************************************************
- * 返回X轴角速度（单位：°/s）
-******************************************************************************/
-float GyroX(void)
-{
-    return stcGyro.wx;
-}
-
-/******************************************************************************
- * 返回Y轴角速度（单位：°/s）
-******************************************************************************/
-float GyroY(void)
-{
-    return stcGyro.wy;
-}
-
-/******************************************************************************
- * 返回Z轴角速度（单位：°/s）
-******************************************************************************/
-float GyroZ(void)
-{
-    return stcGyro.wz;
-}
-
-/******************************************************************************
- * 返回X轴加速度（单位：m/s2）
-******************************************************************************/
-float AccelX(void)
-{
-    return stcAccel.ax;
-}
-
-/******************************************************************************
- * 返回Y轴加速度（单位：m/s2）
-******************************************************************************/
-float AccelY(void)
-{
-    return stcAccel.ay;
-}
-
-/******************************************************************************
- * 返回Z轴加速度（单位：m/s2）
-******************************************************************************/
-float AccelZ(void)
-{
-    return stcAccel.az;
-}
-
-/*============================================================================
- * 四元数数据获取接口函数
- *===========================================================================*/
-
-/******************************************************************************
- * 获取四元数 q0
- * @return 四元数 q0 值
-******************************************************************************/
-float QuatQ0(void)
-{
-    return stcQuat.q0;
-}
-
-/******************************************************************************
- * 获取四元数 q1
- * @return 四元数 q1 值
-******************************************************************************/
-float QuatQ1(void)
-{
-    return stcQuat.q1;
-}
-
-/******************************************************************************
- * 获取四元数 q2
- * @return 四元数 q2 值
-******************************************************************************/
-float QuatQ2(void)
-{
-    return stcQuat.q2;
-}
-
-/******************************************************************************
- * 获取四元数 q3
- * @return 四元数 q3 值
-******************************************************************************/
-float QuatQ3(void)
-{
-    return stcQuat.q3;
-}
-
-
-/******************************************************************************
- * 串口2中断服务函数
-******************************************************************************/
+//串口2中断服务函数
 void USART2_IRQHandler(void)
 {
-    if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE) != RESET)
-    {
-        CopeSerial2Data((unsigned char)(huart2.Instance->DR & 0xFFU));
-    }
-    if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_ORE) != RESET)
-    {
-        __HAL_UART_CLEAR_OREFLAG(&huart2);
-    }
+	if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE) != RESET)
+	{
+		CopeSerial2Data((unsigned char)(huart2.Instance->DR & 0xFFU));
+	}
+	if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_ORE) != RESET)
+	{
+		__HAL_UART_CLEAR_OREFLAG(&huart2);
+	}
 }
-

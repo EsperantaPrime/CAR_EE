@@ -10,11 +10,7 @@
 #define SERIAL_RX_OK		0		//正常收
 #define SERIAL_RX_DROP		1		//丢弃本行
 
-extern char Serial_RxPacket[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];
-extern volatile uint8_t Serial_RxCount;
-
 void Serial_Init(void);
-void Serial_SendByte(uint8_t Byte);
 void Serial_SendString(char *String);
 uint8_t Serial_GetPacket(char *buf);
 void Serial_OnRxByte(void);

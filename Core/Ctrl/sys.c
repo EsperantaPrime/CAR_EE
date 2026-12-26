@@ -7,7 +7,6 @@
 #include "imu.h"
 #include "vofa.h"
 #include "usart.h"	//huart2:给IMU发配置指令
-#include "oled.h"	//上电校准提示
 
 /* =============================状态机============================= */
 /* 状态机标志位 */
@@ -105,32 +104,6 @@ static void Sys_ImuSetRate100Hz(void)
 	HAL_Delay(100);
 }
 
-//上电零偏校准开关:1=每次上电静置10s做零偏校准(模块保存),验证完后改0可省去等待
-//模块校准结果已SAVE到内部,不是每次上电都必须重做,改0跳过11s等待
-#define IMU_CALIB_ON_BOOT	0
-
-//上电IMU零偏校准:单轴模块CALSE(0x01)写1进入,静置10s自动完成并回写零偏,再保存
-static void Sys_ImuBiasCal(void)
-{
-#if IMU_CALIB_ON_BOOT
-	uint8_t enter[5] = {0xFF,0xAA,0x01,0x01,0x00};	//CALSE=1 进入零偏校准
-	uint8_t save[5]  = {0xFF,0xAA,0x00,0x00,0x00};	//保存
-
-	OLED_ClearRAM();
-	OLED_ShowStr(0,16,(uint8_t *)"IMU BIAS CAL",2);
-	OLED_ShowStr(0,32,(uint8_t *)"KEEP STILL 10s",2);
-	OLED_RefreshRAM();
-	HAL_UART_Transmit(&huart2,enter,5,100);
-	HAL_Delay(11000);	//校准时长=GBAISTIME默认10s,期间模块不停发数据
-	HAL_UART_Transmit(&huart2,save,5,100);
-	HAL_Delay(100);
-	OLED_ClearRAM();
-	OLED_ShowStr(0,24,(uint8_t *)"CAL DONE",2);
-	OLED_RefreshRAM();
-	HAL_Delay(600);
-#endif
-}
-
 //系统初始化:状态机 + 应用模块(外设MX_*_Init在main中已完成)
 void SysInit(void)
 {
@@ -142,9 +115,8 @@ void SysInit(void)
 	Serial_Init();
 	uart2_init(115200);
 	Sys_ImuSetRate100Hz();	//角度环10ms周期,IMU必须100Hz输出(默认10Hz太滞后)
-	Sys_ImuBiasCal();	//上电静态零偏校准,需保持静止约7s
 	Task_Init();
-	Menu_Init();		//校准提示后重画主菜单
+	Menu_Init();		//重画主菜单
 }
 
 //运行:切到运行状态并开启任务调度(不返回)
