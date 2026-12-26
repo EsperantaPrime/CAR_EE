@@ -90,6 +90,7 @@ static float target_angle_target = 0.0f;  //目标航向,单位度
 static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
 static float last_bias = 0.0f;   		  //上次误差,算微分用
 static uint8_t s_pivot = 0;             //1=原地转模式:基准0,靠角度环offset一停一进
+static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志(弧线段调整段)
 
 //目标速度,单位:每10ms编码器脉冲数
 static int16_t g_target_left = 0;
@@ -174,8 +175,8 @@ void Control_Task(void)
 		correct = Line_GetCorrection(&g_sensor);
 	}
 
-	//角度环:直段(奇)保持/校准预设角,原地转也用它;弧线段(偶)关闭
-	if((flag_times % 2) != 0) offset = Angle_GetOffset();
+	//角度环:直段(奇)保持/校准预设角,原地转也用它;弧线段(偶)仅调整段使能时介入
+	if(((flag_times % 2) != 0) || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
 
 	if(s_pivot == 0)
@@ -239,6 +240,12 @@ void Control_SetAngle(float target)
 	last_bias = 0.0f;
 }
 
+//角度环强制使能:1=弧线段调整段角度环介入,0=关闭
+void Control_SetAngleEnable(uint8_t enable)
+{
+	angle_enable_flag = enable;
+}
+
 //原地转模式开关:1=一停一进原地转(基准0,只靠角度环offset),0=正常差速
 void Control_SetPivot(uint8_t enable)
 {
@@ -255,6 +262,7 @@ void Control_Stop(void)
 	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	s_pivot = 0;
+	angle_enable_flag = 0;
 	g_target_left = 0;
 	g_target_right = 0;
 	Line_Reset();

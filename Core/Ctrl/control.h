@@ -36,6 +36,8 @@ void Control_1msTick(void);
 void Control_SetTarget(int16_t left,int16_t right);
 //设定航向目标角度
 void Control_SetAngle(float target);
+//角度环强制使能:1=弧线段调整段角度环介入,0=关闭
+void Control_SetAngleEnable(uint8_t enable);
 //原地转模式开关:1=一停一进原地转(基准0,只靠角度环offset),0=正常差速
 void Control_SetPivot(uint8_t enable);
 //停车/暂停:清速度环PID状态、清编码器残留计数并刹车
