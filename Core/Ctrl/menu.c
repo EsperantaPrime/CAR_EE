@@ -109,14 +109,6 @@ static void Menu_DrawMain(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,g_main_menu[0]);		//标题固定第0行
-	//标题行右侧小字显示实时Yaw(放大10倍),整车跑动时也能看角度环响应
-	{
-		uint8_t ybuf[16];
-		int16_t yv = (int16_t)(g_yaw*10.0f);
-		Menu_Fmt1(yv,ybuf);
-		OLED_ShowStr(52,0,(uint8_t *)"Y",1);
-		OLED_ShowStr(58,0,ybuf,1);
-	}
 	for(i=0;i<MENU_ROWS;i++)
 	{
 		idx = (uint8_t)(top+i);
@@ -128,20 +120,6 @@ static void Menu_DrawMain(void)
 	OLED_RefreshRAM();
 }
 
-//主菜单Yaw局部刷新:只重画标题行右侧并刷page0,约12ms,不打断控制环
-static void Menu_RefreshYaw(void)
-{
-	uint8_t ybuf[16];
-	int16_t yv;
-	uint8_t i;
-
-	for(i=52;i<SCREEN_COLUMN;i++) ScreenBuffer[0][i] = 0;	//清标题右侧page0
-	yv = (int16_t)(g_yaw*10.0f);
-	Menu_Fmt1(yv,ybuf);
-	OLED_ShowStr(52,0,(uint8_t *)"Y",1);
-	OLED_ShowStr(58,0,ybuf,1);
-	OLED_RefreshPage(0);
-}
 //IMU页:只显示航向角(Yaw)
 static void Menu_DrawImu(void)
 {
@@ -409,24 +387,9 @@ void Menu_Task(void)
 }
 
 //显示任务:由调度器周期调用,信号量为1才刷OLED并清0
-//主菜单页Yaw局部刷新排在这里:本任务在Run(Control_Task)之后执行,阻塞不挤占控制拍
 void Menu_DispTask(void)
 {
-	uint32_t now;
-
-	if(g_disp_sem == 0)
-	{
-		if(g_page==MENU_PAGE_MAIN)
-		{
-			now = HAL_GetTick();
-			if((now-g_live_tick)>=MENU_LIVE_MS)
-			{
-				g_live_tick = now;
-				Menu_RefreshYaw();
-			}
-		}
-		return;
-	}
+	if(g_disp_sem == 0) return;
 	g_disp_sem = 0;
 	Menu_Draw();
 }
