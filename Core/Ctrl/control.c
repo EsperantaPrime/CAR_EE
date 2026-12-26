@@ -89,7 +89,7 @@ static Sensor_Data g_sensor;
 static float target_angle_target = 0.0f;  //目标航向,单位度
 static float yaw_zero = 0.0f;             //航向零位,发车瞬间采样
 static float last_bias = 0.0f;   		  //上次误差,算微分用
-static uint8_t angle_enable_flag = 0;	  //角度环强制使能标志
+static uint8_t s_pivot = 0;             //1=原地转模式:基准0,靠角度环offset一停一进
 
 //目标速度,单位:每10ms编码器脉冲数
 static int16_t g_target_left = 0;
@@ -149,7 +149,7 @@ void Control_Task(void)
 	//控制环固定10ms由SysTick分频调用(见Control_1msTick),不再需要dt守护
 	//待机保护:Task给(0,0)时不叠加角度/循迹偏移,直接停机清PID/计数
 	//否则IDLE那1s里残留目标角+旧零位会算出差速,单轮偷转/退出子菜单像"一次释放"
-	if(g_target_left == 0 && g_target_right == 0)
+	if(s_pivot == 0 && g_target_left == 0 && g_target_right == 0)
 	{
 		g_actual_left  = Encoder_ReadClear(left);
 		g_actual_right = Encoder_ReadClear(right);
@@ -163,10 +163,10 @@ void Control_Task(void)
 	}
 
 	Sensor_Read(&g_sensor);
-	//直线段(奇数段):灰度只用于过线检测,循迹不参与纠正;弧线段(偶数段)恢复循迹
+	//直段(奇):不用循迹;弧线段(偶):循迹纠正
 	if((flag_times % 2) != 0)
 	{
-		Line_Reset();		//清循迹积分,防止进弧线时带着直线段历史值跳变
+		Line_Reset();		//清循迹积分,防止进弧线时带着直段历史值跳变
 		correct = 0;
 	}
 	else
@@ -174,13 +174,22 @@ void Control_Task(void)
 		correct = Line_GetCorrection(&g_sensor);
 	}
 
-	//角度环:奇数段或调整段使能时生效
-	if((flag_times)%2 > 0 || angle_enable_flag == 1) offset = Angle_GetOffset();
+	//角度环:直段(奇)保持/校准预设角,原地转也用它;弧线段(偶)关闭
+	if((flag_times % 2) != 0) offset = Angle_GetOffset();
 	else offset = 0;
 
-	//差速叠加:左减右加(角度),左加右减(循迹)
-	target_left  = g_target_left  - offset + correct;
-	target_right = g_target_right + offset - correct;
+	if(s_pivot == 0)
+	{
+		//差速叠加:左减右加(角度),左加右减(循迹)
+		target_left  = g_target_left  - offset + correct;
+		target_right = g_target_right + offset - correct;
+	}
+	else
+	{
+		//原地转:一侧前进,另一侧目标为负被PID下限0钳成停止(不反转)
+		target_left  = -offset;
+		target_right =  offset;
+	}
 	g_dbg_offset = offset;		//调试显示:角度环差速
 	g_dbg_correct = correct;	//调试显示:循迹修正
 
@@ -230,10 +239,14 @@ void Control_SetAngle(float target)
 	last_bias = 0.0f;
 }
 
-//角度环强制使能
-void Control_SetAngleEnable(uint8_t enable)
+//原地转模式开关:1=一停一进原地转(基准0,只靠角度环offset),0=正常差速
+void Control_SetPivot(uint8_t enable)
 {
-	angle_enable_flag = enable;
+	if(enable == s_pivot) return;
+	s_pivot = enable;
+	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	last_bias = 0.0f;
 }
 
 //停车/暂停:清速度环PID状态、清编码器残留计数并刹车
@@ -241,6 +254,7 @@ void Control_Stop(void)
 {
 	PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
+	s_pivot = 0;
 	g_target_left = 0;
 	g_target_right = 0;
 	Line_Reset();
