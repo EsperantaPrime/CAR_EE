@@ -8,10 +8,12 @@
 //调整段目标速度,单位:每10ms编码器脉冲数
 #define TASK_SPEED_CURVE	30
 
-#define TASK_ANGLE_A	40.0f		//余1直冲目标角
-#define TASK_ANGLE_B	-30.0f		//余2调整目标角
-#define TASK_ANGLE_C	140.0f		//余3直冲目标角
-#define TASK_ANGLE_D	210.0f		//余0调整目标角,210度
+//直冲段目标角:场地两半圆半径40(直径80)+间距100,对角线方位=atan(80/100)=38.66度
+#define TASK_ANGLE_A	38.66f		//余1直冲目标角:A到C对角线
+#define TASK_ANGLE_C	141.34f		//余3直冲目标角:180-38.66,B到D对角线
+//调整段目标角:出弧线顶点时切线为0度/180度,再转30度后交给循迹
+#define TASK_ANGLE_B	-30.0f		//余2调整目标角:出C点(切线0度)转30度
+#define TASK_ANGLE_D	210.0f		//余0调整目标角:出D点(切线180度)转30度
 
 //起点线判定窗口:发车后走满该里程内压到的线才当起点线(不计过线);超出还没压到则视为无起点线
 #define TASK_SYNC_WINDOW	5000	//约69cm(7244脉冲/米),小于直道100cm,不会把弧线入口当起点线
