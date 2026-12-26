@@ -108,8 +108,9 @@ static int16_t Angle_GetOffset(void)
 	float bias,rate,out;
 
 	bias = target_angle_target - Control_GetYaw();	//角度误差(相对零位)
-	if(bias < -180.0f) bias += 360.0f;          //跨0修正
-	if(bias > 180.0f) bias -= 360.0f;
+	//按上一拍偏差解缠:偏差过±180时数值保持连续,不在折返点每拍翻号(防输出+10/-10交替抽搐)
+	if(bias - last_bias > 180.0f) bias -= 360.0f;
+	else if(bias - last_bias < -180.0f) bias += 360.0f;
 
 	rate = bias - last_bias;                  //微分项
 	if(rate > 180.0f) rate -= 360.0f;         //误差跨±180取最短角差,防微分踢动
