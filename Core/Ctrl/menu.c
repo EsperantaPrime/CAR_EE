@@ -394,16 +394,7 @@ void Menu_Task(void)
 	if(key & KEY_PB11){ Menu_Next(); g_disp_sem=1; }
 	if(key & KEY_PC13){ Menu_Enter(); g_disp_sem=1; }
 
-	//主菜单页:定时局部刷Yaw小字,只刷page0不打断控制环
-	if(g_page==MENU_PAGE_MAIN)
-	{
-		now = HAL_GetTick();
-		if((now-g_live_tick)>=MENU_LIVE_MS)
-		{
-			g_live_tick = now;
-			Menu_RefreshYaw();
-		}
-	}
+	//主菜单页Yaw局部刷新已挪到Menu_DispTask(排在控制环之后),这里不再刷屏防阻塞Control_Task
 	//IMU和灰度页需要定时刷新数据
 	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY || g_page==MENU_PAGE_TIME)
 	{
@@ -418,9 +409,24 @@ void Menu_Task(void)
 }
 
 //显示任务:由调度器周期调用,信号量为1才刷OLED并清0
+//主菜单页Yaw局部刷新排在这里:本任务在Run(Control_Task)之后执行,阻塞不挤占控制拍
 void Menu_DispTask(void)
 {
-	if(g_disp_sem == 0) return;
+	uint32_t now;
+
+	if(g_disp_sem == 0)
+	{
+		if(g_page==MENU_PAGE_MAIN)
+		{
+			now = HAL_GetTick();
+			if((now-g_live_tick)>=MENU_LIVE_MS)
+			{
+				g_live_tick = now;
+				Menu_RefreshYaw();
+			}
+		}
+		return;
+	}
 	g_disp_sem = 0;
 	Menu_Draw();
 }
