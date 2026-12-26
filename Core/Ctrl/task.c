@@ -21,6 +21,8 @@
 uint16_t flag_times = 1;		//保持奇数:控制层只开角度环,循迹不参与
 static uint8_t cal_done;		//1=定标跑完已停车显示
 static uint32_t cal_start_ms;	//上电计时基准
+static uint32_t cal_l,cal_r,cal_a;	//定标结果:左/右/平均累计脉冲
+static uint32_t cal_show_ms;	//上次重画时刻(防主菜单/串口刷屏覆盖)
 
 //无符号整数转字符串,返回新结尾
 static uint8_t* Cal_Num(uint32_t v,uint8_t *p)
@@ -59,7 +61,16 @@ void Task_Task(void)
 {
 	uint32_t l,r,a;
 
-	if(cal_done) return;
+	if(cal_done)
+	{
+		//定标结果页每200ms重画一次:主菜单Y刷新/串口消息触发的整屏重绘会盖掉它
+		if(HAL_GetTick() - cal_show_ms >= 200)
+		{
+			cal_show_ms = HAL_GetTick();
+			Cal_Show(cal_l,cal_r,cal_a);
+		}
+		return;
+	}
 
 	if(cal_start_ms == 0)
 	{
@@ -88,7 +99,9 @@ void Task_Task(void)
 	if(a >= (uint32_t)TASK_RUN_PULSES)
 	{
 		Control_SetTarget(0,0);
+		cal_l = l; cal_r = r; cal_a = a;
 		Cal_Show(l,r,a);
+		cal_show_ms = HAL_GetTick();
 		cal_done = 1;
 	}
 }
