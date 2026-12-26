@@ -28,6 +28,10 @@ uint8_t Control_ParseParam(char *line);
 void Control_Init(void);
 //10ms周期任务:测速->PID->写电机
 void Control_Task(void);
+//控制环运行开关:1=主菜单允许SysTick 10ms中断执行,0=子菜单暂停
+void Control_SetRun(uint8_t enable);
+//1ms中断入口:SysTick调用,内部10分频执行Control_Task
+void Control_1msTick(void);
 //设定左右轮目标速度,单位为每10ms编码器脉冲数
 void Control_SetTarget(int16_t left,int16_t right);
 //设定航向目标角度

@@ -52,14 +52,15 @@ static void SysTask_Run(void)
 	if(Menu_GetPage() == MENU_PAGE_MAIN)
 	{
 		if(s_paused) s_paused = 0;	//只解除暂停,不Task_Init/不重新校零,原段原零位继续
-		Task_Task();
-		Control_Task();
+		Task_Task();			//分段剧本(10ms主循环)
+		Control_SetRun(1);		//控制环改由SysTick 10ms中断执行
 	}
 	else
 	{
 		if(s_paused == 0)
 		{
 			s_paused = 1;
+			Control_SetRun(0);	//先停中断控制
 			Control_Stop();		//进子菜单立刻刹车,防止PWM保持上一拍跑飞
 		}
 		Control_FlushEncoder();	//暂停期间持续清编码器,防手拨/残余计数累积

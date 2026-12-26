@@ -99,7 +99,6 @@ static int16_t g_actual_left = 0;
 static int16_t g_actual_right = 0;
 static int16_t g_dbg_offset = 0;	//最近一拍角度环差速,调试显示offset
 static int16_t g_dbg_correct = 0;	//最近一拍循迹修正,调试显示correct
-static uint32_t g_ctrl_last_ms = 0;	//上次速度环执行时刻,识别长阻塞(OLED刷屏等)
 
 
 //角度环:输出左右轮差速量,单位脉冲/10ms
@@ -108,13 +107,7 @@ static int16_t Angle_GetOffset(void)
 	float bias,rate,out;
 
 	bias = target_angle_target - Control_GetYaw();	//角度误差(相对零位)
-	//按上一拍偏差解缠:偏差过±180时数值保持连续,不在折返点每拍翻号(防输出+10/-10交替抽搐)
-	if(bias - last_bias > 180.0f) bias -= 360.0f;
-	else if(bias - last_bias < -180.0f) bias += 360.0f;
-
-	rate = bias - last_bias;                  //微分项
-	if(rate > 180.0f) rate -= 360.0f;         //误差跨±180取最短角差,防微分踢动
-	if(rate < -180.0f) rate += 360.0f;
+	rate = bias - last_bias;                  //微分项,不做解缠/±180折回
 	last_bias = bias;
 
 	out = g_param.angle_kp*bias + g_param.angle_kd*rate;	//PD
@@ -144,7 +137,6 @@ void Control_Init(void)
 	OLED_Init();
 	Menu_Init();
 	Line_Reset();
-	g_ctrl_last_ms = HAL_GetTick();
 }
 
 //10ms周期任务:读编码器->PID->写电机
@@ -155,25 +147,7 @@ void Control_Task(void)
 	int16_t correct,offset;
 	int16_t target_left,target_right;
 	float pwm_left,pwm_right;
-	uint32_t now,dt_ms;
-	float b;
-	//周期守护:PB11改菜单等会触发OLED整屏刷新(100kHz约100ms),本任务会被跳过
-	//若照常拿累积编码器算10ms速度,PID会先减到0再反弹满幅;故超时的这一拍丢弃计数保持PWM
-	now = HAL_GetTick();
-	dt_ms = now - g_ctrl_last_ms;
-	if(dt_ms < 8 || dt_ms > 30)
-	{
-		g_ctrl_last_ms = now;
-		(void)Encoder_ReadClear(left);
-		(void)Encoder_ReadClear(right);
-		b = target_angle_target - Control_GetYaw();	//同步角度微分基准防跳变
-		if(b < -180.0f) b += 360.0f;
-		if(b > 180.0f) b -= 360.0f;
-		last_bias = b;
-		return;
-	}
-	g_ctrl_last_ms = now;
-
+	//控制环固定10ms由SysTick分频调用(见Control_1msTick),不再需要dt守护
 	//待机保护:Task给(0,0)时不叠加角度/循迹偏移,直接停机清PID/计数
 	//否则IDLE那1s里残留目标角+旧零位会算出差速,单轮偷转/退出子菜单像"一次释放"
 	if(g_target_left == 0 && g_target_right == 0)
@@ -222,6 +196,27 @@ void Control_Task(void)
 	Motor_SetPWM((int16_t)pwm_left,(int16_t)pwm_right);
 }
 
+//控制环运行开关:1=主菜单允许SysTick分频执行控制,0=子菜单暂停
+static uint8_t s_ctrl_run = 0;
+static uint8_t s_ctrl_div = 0;
+
+void Control_SetRun(uint8_t enable)
+{
+	s_ctrl_run = enable;
+	if(enable == 0) s_ctrl_div = 0;		//暂停后归零,恢复第一拍仍是完整10ms
+}
+
+//1ms中断入口:SysTick调用,每10次进一拍Control_Task(10ms中断控环)
+//控制环脱离主循环,OLED/串口阻塞不再拉长控制拍或丢拍
+void Control_1msTick(void)
+{
+	if(s_ctrl_run == 0) return;
+	s_ctrl_div++;
+	if(s_ctrl_div < 10) return;
+	s_ctrl_div = 0;
+	Control_Task();
+}
+
 //设定左右轮目标速度,单位:每10ms编码器脉冲数
 void Control_SetTarget(int16_t left,int16_t right)
 {
@@ -249,7 +244,6 @@ void Control_Stop(void)
 	PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 	g_target_left = 0;
 	g_target_right = 0;
-	g_ctrl_last_ms = HAL_GetTick();
 	Line_Reset();
 	(void)Encoder_ReadClear(left);		//丢掉暂停期间残留的计数
 	(void)Encoder_ReadClear(right);

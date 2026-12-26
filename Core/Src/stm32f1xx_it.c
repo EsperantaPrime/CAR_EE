@@ -192,6 +192,7 @@ void SysTick_Handler(void)
   /* USER CODE BEGIN SysTick_IRQn 1 */
   //1msÊ±ï¿½ï¿½:ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½Æ¬ï¿½ï¿½ï¿½ï¿½(Ö»ï¿½Ôµï¿½Ç°×´Ì¬ï¿½ï¿½ï¿½ñµ¹¼ï¿½Ê±,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Run)
   TaskTimeSliceManage();
+	Control_1msTick();	//1ms·ÖÆµ:Ã¿10´ÎÖ´ÐÐControl_Task(¶¨Ê±ÖÐ¶Ï¿Ø»·)
   /* USER CODE END SysTick_IRQn 1 */
 }
 
