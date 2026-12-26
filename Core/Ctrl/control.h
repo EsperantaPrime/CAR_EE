@@ -57,8 +57,5 @@ int16_t Control_GetActualRight(void);
 //调试用:读最近一拍角度环差速/循迹修正(定位左右差速来源)
 int16_t Control_GetOffset(void);
 int16_t Control_GetCorrect(void);
-//定标用:清累计脉冲 / 读累计脉冲(左/右轮)
-void Control_ResetPulse(void);
-void Control_GetPulse(uint32_t *l,uint32_t *r);
 
 #endif

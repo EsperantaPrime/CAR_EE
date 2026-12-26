@@ -98,8 +98,6 @@ static int16_t g_actual_left = 0;
 static int16_t g_actual_right = 0;
 static int16_t g_dbg_offset = 0;	//最近一拍角度环差速,调试显示offset
 static int16_t g_dbg_correct = 0;	//最近一拍循迹修正,调试显示correct
-static uint32_t s_pulse_left = 0;	//累计脉冲(定标用),在10ms中断内累加
-static uint32_t s_pulse_right = 0;
 
 
 //角度环:输出左右轮差速量,单位脉冲/10ms
@@ -199,8 +197,6 @@ void Control_Task(void)
 	cnt_right = Encoder_ReadClear(right);
 	g_actual_left  = cnt_left;
 	g_actual_right = cnt_right;	//存本周期实测速度供VOFA读
-	s_pulse_left  += (uint32_t)(cnt_left  < 0 ? -cnt_left  : cnt_left);
-	s_pulse_right += (uint32_t)(cnt_right < 0 ? -cnt_right : cnt_right);
 
 	pwm_left  = PID_Calc(&g_pid_left, (float)target_left, (float)cnt_left, CONTROL_PERIOD);
 	pwm_right = PID_Calc(&g_pid_right,(float)target_right,(float)cnt_right,CONTROL_PERIOD);
@@ -402,18 +398,4 @@ int16_t Control_GetOffset(void)
 int16_t Control_GetCorrect(void)
 {
 	return g_dbg_correct;
-}
-
-//定标用:清累计脉冲
-void Control_ResetPulse(void)
-{
-	s_pulse_left = 0;
-	s_pulse_right = 0;
-}
-
-//定标用:读累计脉冲(左/右轮)
-void Control_GetPulse(uint32_t *l,uint32_t *r)
-{
-	*l = s_pulse_left;
-	*r = s_pulse_right;
 }
