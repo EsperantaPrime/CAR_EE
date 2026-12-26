@@ -20,8 +20,12 @@
 //扫线范围:预设角左右各扫这么多度,到边界折返
 #define TASK_SWEEP_RANGE	20.0f
 
+//入弧降速:扫线命中先低速建立循迹修正,TASK_ENTER_TICKS拍(10ms/拍)后回TASK_SPEED
+#define TASK_ENTER_SPEED	12
+#define TASK_ENTER_TICKS	20
+
 //出弧判定:弧线段连续丢线拍数(10ms/拍)
-#define TASK_LOST_CNT	3
+#define TASK_LOST_CNT	10
 
 //直段子步骤
 enum { SEG_ROTATE = 0, SEG_DRIVE, SEG_SWEEP };
@@ -29,6 +33,7 @@ enum { SEG_ROTATE = 0, SEG_DRIVE, SEG_SWEEP };
 uint16_t flag_times;		//段计数:奇=直段 偶=弧线循迹
 static uint8_t seg_step;	//直段子步骤
 static uint8_t lost_cnt;	//弧线段连续丢线拍数
+static uint8_t enter_cnt;	//入弧降速剩余拍数
 static int8_t sweep_dir;	//扫线方向:1=向预设角正方向,-1=负方向
 static uint32_t seg_pulses;	//本段累计编码器脉冲(左右平均)
 static uint32_t start_ms;	//上电计时基准
@@ -48,6 +53,7 @@ void Task_Init(void)
 	flag_times = 1;
 	seg_step = SEG_DRIVE;
 	lost_cnt = 0;
+	enter_cnt = 0;
 	seg_pulses = 0;
 }
 
@@ -81,11 +87,17 @@ void Task_Task(void)
 	//弧线段(flag偶):循迹跟线,连续丢线TASK_LOST_CNT拍判定出弧
 	if((flag_times % 2) == 0)
 	{
+		if(enter_cnt > 0)		//入弧降速阶段,倒计时结束回正常速度
+		{
+			enter_cnt--;
+			if(enter_cnt == 0) Control_SetTarget(TASK_SPEED,TASK_SPEED);
+		}
 		if(act_sensor.present == 0) lost_cnt++;
 		else lost_cnt = 0;
 		if(lost_cnt >= TASK_LOST_CNT)
 		{
 			lost_cnt = 0;
+			enter_cnt = 0;
 			flag_times++;			//转直段
 			seg_step = SEG_ROTATE;	//先原地校准到预设角
 			seg_pulses = 0;
@@ -142,7 +154,8 @@ void Task_Task(void)
 				Control_SetPivot(0);
 				flag_times++;		//转弧线段,循迹接手
 				lost_cnt = 0;
-				Control_SetTarget(TASK_SPEED,TASK_SPEED);
+				enter_cnt = TASK_ENTER_TICKS;	//先降速给循迹修正建立时间
+				Control_SetTarget(TASK_ENTER_SPEED,TASK_ENTER_SPEED);
 				break;
 			}
 			yaw = Control_GetYaw();
