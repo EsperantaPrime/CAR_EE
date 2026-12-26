@@ -7,8 +7,8 @@
 //目标速度,单位:每10ms编码器脉冲数
 #define TASK_SPEED	30
 
-//直段定长:左右轮平均脉冲累加到该值后原地扫线(实车定标 6894.7脉冲/米 × 128cm)
-#define TASK_RUN_PULSES	8825
+//直段定长:左右轮平均脉冲累加到该值后原地扫线(128cm预设8825的60% ≈ 77cm)
+#define TASK_RUN_PULSES	5295
 
 //直段预设角(相对发车朝向):A、C交替
 #define TASK_ANGLE_A	35.37f
