@@ -19,8 +19,8 @@
 //起点线判定窗口:发车后走满该里程内压到的线才当起点线(不计过线);超出还没压到则视为无起点线
 #define TASK_SYNC_WINDOW	5000	//约69cm(7244脉冲/米),小于直道100cm,不会把弧线入口当起点线
 
-//直道漏检兜底:对齐后直道走满约105%长度仍没压到线,强制切下一段(偶数段开循迹)
-#define TASK_STRAIGHT_FALLBACK	7600	//直道100cm约7244脉冲,留5%余量
+//直道漏检兜底:对角线约125cm(水平100/竖直75),按7244脉冲/米约9055脉冲,留5%余量
+#define TASK_STRAIGHT_FALLBACK	9500	//超过对角线全长,只在漏压线时才触发
 
 //路段计数:全局供控制/显示/遥测读
 uint16_t flag_times;		//过线次数,初值1=起点直线段
@@ -32,6 +32,7 @@ static uint8_t aligned;		//1=起点线已对齐,直道里程兜底才生效
 static uint32_t seg_pulses;	//本段累计编码器脉冲(左右平均)
 static Sensor_Data act_sensor;	//本拍采样
 static uint16_t last_seg;		//上次过线计数,用于检测进新段
+static uint8_t adjust_done;	//调整段角度已到位(锁存,防Yaw回绕后再次开环)
 
 static TaskState_t act_state;		//当前任务状态
 static uint32_t start_ms;		//上电计时基准
@@ -198,6 +199,7 @@ void Task_Task(void)
 			{
 				last_seg = flag;
 				seg_pulses = 0;		//新段里程从0量
+				adjust_done = 0;		//新段重新允许角度环带入
 				switch(flag%4)
 				{
 					case 1:	//直冲:40度,正常角度环
@@ -219,16 +221,20 @@ void Task_Task(void)
 				}
 			}
 
-			//调整段每拍判断:没到位就强制开角度环,到了就关
+			//调整段每拍判断:没到位就开角度环,到位后本段锁死关闭
+			//原写法按yaw>-30(yaw<210)每拍重判,Yaw回绕到-135~0区间后条件又变真,
+			//角度环会在弧线后半段以反向满幅offset重新介入,与循迹打架甚至把线甩掉
 			switch(flag%4)
 			{
 				case 2:
 					yaw = Control_GetYaw();
-					Control_SetAngleEnable(yaw > TASK_ANGLE_B ? 1 : 0);
+					if(yaw <= TASK_ANGLE_B) adjust_done = 1;
+					Control_SetAngleEnable(adjust_done == 0 ? 1 : 0);
 					break;
 				case 0:
 					yaw = Control_GetYaw();
-					Control_SetAngleEnable(yaw < TASK_ANGLE_D ? 1 : 0);
+					if(yaw >= TASK_ANGLE_D) adjust_done = 1;
+					Control_SetAngleEnable(adjust_done == 0 ? 1 : 0);
 					break;
 				default:
 					break;
