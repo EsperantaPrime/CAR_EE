@@ -25,9 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "sys.h"	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½:×´Ì¬ï¿½ï¿½+ï¿½ï¿½ï¿½ï¿½ï¿½
-
-
+#include "sys.h"	//ÈÎÎñµ÷¶È:×´Ì¬»ú+ÈÎÎñ±í
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -59,7 +57,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-//Ô­ï¿½ï¿½ï¿½ï¿½/VOFAï¿½Èºï¿½ï¿½ï¿½Ç¨ï¿½Æµï¿½ Core/Ctrl/sys.c ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½,ï¿½ï¿½ SysRun() ï¿½ï¿½ï¿½ï¿½
+//Ô­´®¿Ú/VOFAµÈÈÎÎñÒÑÒÆÈëCore/Ctrl/sys.c,ÓÉSysRun()µ÷ÓÃ
 /* USER CODE END 0 */
 
 /**
@@ -98,7 +96,7 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  SysInit();	//×´Ì¬ï¿½ï¿½+Ä£ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½(Control/Serial/IMU/Task)
+  SysInit();	//×´Ì¬»ú+Ä£¿é³õÊ¼»¯
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -108,7 +106,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    SysRun();		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½:×´Ì¬ï¿½ï¿½+ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½Ú²ï¿½while(1)ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)
+    SysRun();		//Æô¶¯ÈÎÎñµ÷¶È,²»·µ»Ø
   }
   /* USER CODE END 3 */
 }

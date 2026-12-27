@@ -1,63 +1,49 @@
-//控制层:速度闭环调度,两路PID稳速,由main周期调用
+//控制层:速度闭环调度,左右轮PID与角度环/循迹差速
 #ifndef __CONTROL_H
 #define __CONTROL_H
 
 #include "main.h"
 #include "pid.h"
 
-//控制周期,单位秒,与10ms调度一致
-#define CONTROL_PERIOD		0.01f
+/* ---------------- 宏定义 ---------------- */
+#define CONTROL_PERIOD		0.01f	//控制周期,单位s
+#define PARAM_FLAG			0xB2	//EEPROM参数有效标志
 
-//可调参数:角度PD + 速度PID(左右轮共用),上电从EEPROM加载
+/* ---------------- 类型 ---------------- */
 typedef struct
 {
 	float angle_kp,angle_kd;		//角度环PD
 	float vel_kp,vel_ki,vel_kd;		//速度环PID
 } Param_t;
 
+/* ---------------- 外部变量 ---------------- */
 extern Param_t g_param;
-#define PARAM_FLAG	0xB2	//EEPROM参数有效标志(0xB2:0xB1旧速度环参数作废,改由宏给定)
-//上电加载/掉电保存参数
-void Param_Load(void);
-void Param_Save(void);
 
-//调试下发:读一行"名字=数值",匹配则改参数并存EEPROM,返回1
-uint8_t Control_ParseParam(char *line);
+/* ---------------- 函数 ---------------- */
+void Param_Load(void);								//上电从EEPROM加载参数
+void Param_Save(void);								//参数存入EEPROM
+uint8_t Control_ParseParam(char *line);				//解析"名字=数值"参数命令
 
-//初始化:装PID参数,启动PWM与编码器
-void Control_Init(void);
-//10ms周期任务:测速->PID->写电机
-void Control_Task(void);
-//控制环运行开关:1=主菜单允许SysTick 10ms中断执行,0=子菜单暂停
-void Control_SetRun(uint8_t enable);
-//1ms中断入口:SysTick调用,内部10分频执行Control_Task
-void Control_1msTick(void);
-//设定左右轮目标速度,单位为每10ms编码器脉冲数
-void Control_SetTarget(int16_t left,int16_t right);
-//设定航向目标角度
-void Control_SetAngle(float target);
-//角度环强制使能:1=弧线段调整段角度环介入,0=关闭
-void Control_SetAngleEnable(uint8_t enable);
-//原地转模式开关:1=一停一进原地转(基准0,只靠角度环offset),0=正常差速
-void Control_SetPivot(uint8_t enable);
-//停车/暂停:清速度环PID状态、清编码器残留计数并刹车
-void Control_Stop(void);
-//暂停期间每拍清编码器计数,防累积/溢出
-void Control_FlushEncoder(void);
-//航向取零:以当前Yaw为0度,并复位角度环微分基准
-void Control_SetYawZero(void);
-//读相对航向角:Yaw减零位,回绕到(-135,225]度
-float Control_GetYaw(void);
-//调试用:读当前目标航向角
-float Control_GetAngleTarget(void);
-//调试用:读左右轮目标速度
-int16_t Control_GetTargetLeft(void);
-int16_t Control_GetTargetRight(void);
-//调试用:读左右轮本周期实测速度
-int16_t Control_GetActualLeft(void);
-int16_t Control_GetActualRight(void);
-//调试用:读最近一拍角度环差速/循迹修正(定位左右差速来源)
-int16_t Control_GetOffset(void);
-int16_t Control_GetCorrect(void);
+void Control_Init(void);							//初始化PID/PWM/编码器/OLED/菜单
+void Control_Task(void);							//10ms控制拍
+void Control_SetRun(uint8_t enable);				//控制环运行开关,0=暂停
+void Control_1msTick(void);							//SysTick入口,10分频执行Control_Task
+
+void Control_SetTarget(int16_t left,int16_t right);//设左右轮目标速度,单位脉冲/10ms
+void Control_SetAngle(float target);				//设目标航向角
+void Control_SetAngleEnable(uint8_t enable);		//弧线段角度环强制使能
+void Control_SetPivot(uint8_t enable);				//原地转模式开关
+void Control_Stop(void);							//停车:清PID/计数/目标并刹车
+void Control_FlushEncoder(void);					//清编码器计数
+void Control_SetYawZero(void);						//以当前Yaw为0度
+float Control_GetYaw(void);							//读相对航向角
+
+float Control_GetAngleTarget(void);					//读目标航向角
+int16_t Control_GetTargetLeft(void);				//读左轮目标速度
+int16_t Control_GetTargetRight(void);				//读右轮目标速度
+int16_t Control_GetActualLeft(void);				//读左轮实测速度
+int16_t Control_GetActualRight(void);				//读右轮实测速度
+int16_t Control_GetOffset(void);					//读角度环差速
+int16_t Control_GetCorrect(void);					//读循迹修正
 
 #endif

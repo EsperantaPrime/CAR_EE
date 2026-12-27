@@ -1,20 +1,21 @@
-//控制层:OLED多级菜单,纯应用层,只调oled/key/sensor,不改驱动
+//控制层:OLED多级菜单,只调oled/key/sensor,不改驱动
 #include "menu.h"
 #include "oled.h"
 #include "key.h"
 #include "sensor.h"
-#include "task.h"	//灰度页显示当前过线计数
-#include "control.h"	//灰度页显示角度环/循迹差速
+#include "task.h"
+#include "control.h"
 
-#define MENU_ROW		16		//每项16行,字库只有16x16一种字号
+/* ---------------- 宏定义 ---------------- */
+#define MENU_ROW		16		//选项行高
 #define MENU_MAIN_CNT	4		//主菜单选项数,不含标题
 #define MENU_SET_CNT	3		//系统设置项数
-#define MENU_LANG_CNT	3		//语言选择项数(Chinese/English/返回)
-#define MENU_LIVE_MS	200		//实时页面刷新间隔ms
-#define MENU_TITLE_H	16		//标题占16行
-#define MENU_ROWS		3		//标题下可显示3项
+#define MENU_LANG_CNT	3		//语言选项数
+#define MENU_LIVE_MS	200		//实时页面刷新间隔,ms
+#define MENU_TITLE_H	16		//标题行高
+#define MENU_ROWS		3		//标题下显示3项
 
-//主菜单项
+/* ---------------- 菜单项 ---------------- */
 static uint8_t *const g_main_menu[MENU_MAIN_CNT + 1] =
 {
 	(uint8_t *)"主菜单",
@@ -23,17 +24,17 @@ static uint8_t *const g_main_menu[MENU_MAIN_CNT + 1] =
 	(uint8_t *)"灰度数据",
 	(uint8_t *)"系统设置",
 };
-//IMU项
+
 static uint8_t *const g_IMU_menu[MENU_SET_CNT - 2] =
 {
 	(uint8_t *)"> 返回",
 };
-//串口消息项
+
 static uint8_t *const g_UART_menu[MENU_SET_CNT - 2] =
 {
 	(uint8_t *)"> 返回",
 };
-//灰度数据项
+
 static uint8_t *const g_sensor_menu[MENU_SET_CNT - 2] =
 {
 	(uint8_t *)"> 返回",
@@ -53,20 +54,21 @@ static uint8_t *const g_lang_menu[MENU_LANG_CNT] =
 	(uint8_t *)"> 返回",
 };
 
+/* ---------------- 变量 ---------------- */
 static uint8_t g_page;			//当前页面
-static uint8_t g_cursor;		//主菜单1..4,设置页0..2
-static uint8_t g_disp_sem;		//显示信号量:1=后台数据/按键变了,通知显示任务刷新
+static uint8_t g_cursor;		//光标位置
+static uint8_t g_disp_sem;		//显示信号量,1=待刷新
 static uint32_t g_live_tick;	//实时页面上次刷新时刻
-static Sensor_Data g_sensor;	//灰度页数据     
+static Sensor_Data g_sensor;	//灰度页数据
 
-//串口页两行,等待usart模块填充
-static uint8_t g_uart0[17] = "waiting...";
-static uint8_t g_uart1[17] = "\0";
+static uint8_t g_uart0[17] = "waiting...";	//串口页第1行
+static uint8_t g_uart1[17] = "\0";			//串口页第2行
 
-static float g_yaw;			//航向角(Yaw)
-static uint8_t g_lang;			//语言选择:0=Chinese,1=English
+static float g_yaw;		//航向角,度
+static uint8_t g_lang;	//0=Chinese,1=English
 
-//整行反白:16像素正好两页,按整字节取反
+/* ---------------- 绘制辅助 ---------------- */
+//整行反白
 static void Menu_InvertRow(uint8_t y)
 {
 	uint8_t page = (uint8_t)(y/8);
@@ -78,8 +80,7 @@ static void Menu_InvertRow(uint8_t y)
 	}
 }
 
-
-//把放大10倍的整数格式化成"12.3",6x8一行放得下
+//整数格式化为"12.3"(入参放大10倍)
 static void Menu_Fmt1(int16_t v,uint8_t *buf)
 {
 	uint8_t n=0,t=0,neg=0;
@@ -89,8 +90,8 @@ static void Menu_Fmt1(int16_t v,uint8_t *buf)
 
 	a = v;
 	if(a<0){ neg=1; a=(int16_t)(-a); }
-	whole = (int16_t)(a/10);			//整数部分
-	frac = (uint8_t)(a%10);			//小数部分
+	whole = (int16_t)(a/10);
+	frac = (uint8_t)(a%10);
 	if(neg) buf[n++]='-';
 	if(whole==0) buf[n++]='0';
 	while(whole>0){ tmp[t++]=(uint8_t)(whole%10+'0'); whole/=10; }
@@ -100,15 +101,15 @@ static void Menu_Fmt1(int16_t v,uint8_t *buf)
 	buf[n]='\0';
 }
 
-//主菜单:[0]标题固定,[1..4]选项滚动,窗口3行
+/* ---------------- 页面绘制 ---------------- */
+//主菜单:标题固定,选项滚动3行,标题右侧显示Yaw
 static void Menu_DrawMain(void)
 {
 	uint8_t i,idx,y;
 	uint8_t top = (uint8_t)(((g_cursor-1)/MENU_ROWS)*MENU_ROWS + 1);
 
 	OLED_ClearRAM();
-	OLED_ShowChinese(0,0,g_main_menu[0]);		//标题固定第0行
-	//标题行右侧小字显示实时Yaw(放大10倍),整车跑动时也能看角度环响应
+	OLED_ShowChinese(0,0,g_main_menu[0]);
 	{
 		uint8_t ybuf[16];
 		int16_t yv = (int16_t)(g_yaw*10.0f);
@@ -119,29 +120,30 @@ static void Menu_DrawMain(void)
 	for(i=0;i<MENU_ROWS;i++)
 	{
 		idx = (uint8_t)(top+i);
-		if(idx>MENU_MAIN_CNT) break;			//选项最大编号4
+		if(idx>MENU_MAIN_CNT) break;
 		y = (uint8_t)(MENU_TITLE_H+i*MENU_ROW);
 		OLED_ShowChinese(0,(int16_t)y,g_main_menu[idx]);
-		if(idx==g_cursor) Menu_InvertRow(y);	//高亮用总编号idx
+		if(idx==g_cursor) Menu_InvertRow(y);
 	}
 	OLED_RefreshRAM();
 }
 
-//主菜单Yaw局部刷新:只重画标题行右侧并刷page0,约12ms,不打断控制环
+//主菜单Yaw局部刷新,只刷page0
 static void Menu_RefreshYaw(void)
 {
 	uint8_t ybuf[16];
 	int16_t yv;
 	uint8_t i;
 
-	for(i=52;i<SCREEN_COLUMN;i++) ScreenBuffer[0][i] = 0;	//清标题右侧page0
+	for(i=52;i<SCREEN_COLUMN;i++) ScreenBuffer[0][i] = 0;
 	yv = (int16_t)(g_yaw*10.0f);
 	Menu_Fmt1(yv,ybuf);
 	OLED_ShowStr(52,0,(uint8_t *)"Y",1);
 	OLED_ShowStr(58,0,ybuf,1);
 	OLED_RefreshPage(0);
 }
-//IMU页:只显示航向角(Yaw)
+
+//IMU页:显示Yaw
 static void Menu_DrawImu(void)
 {
 	uint8_t buf[24];
@@ -149,14 +151,14 @@ static void Menu_DrawImu(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,(uint8_t *)"航向角");
-	t = (int16_t)(g_yaw*10.0f);			//放大10倍,保留1位小数
+	t = (int16_t)(g_yaw*10.0f);
 	Menu_Fmt1(t,buf);
 	OLED_ShowStr(0,24,(uint8_t *)buf,2);
 	OLED_ShowChinese(0,48,g_IMU_menu[0]);
 	OLED_RefreshRAM();
 }
 
-//串口页:标题16+消息16x2+返回16=64行
+//串口页:标题+两行消息+返回
 static void Menu_DrawUart(void)
 {
 	OLED_ClearRAM();
@@ -167,7 +169,7 @@ static void Menu_DrawUart(void)
 	OLED_RefreshRAM();
 }
 
-//灰度页:标题16+11位二进制16+position/count小字8+F过线计数8+返回16=64行
+//灰度页:11位状态+P/C+F/O/C
 static void Menu_DrawGray(void)
 {
 	uint8_t buf[24],i,n;
@@ -177,13 +179,13 @@ static void Menu_DrawGray(void)
 	uint8_t cnt;
 
 	OLED_ClearRAM();
-	OLED_ShowChinese(0,0,(uint8_t *)"灰度数据");	//标题固定
+	OLED_ShowChinese(0,0,(uint8_t *)"灰度数据");
 	for(i=0;i<SENSOR_COUNT;i++)
-		buf[i] = (g_sensor.mask & (1u<<i)) ? '1' : '0';	//bit0最左..bit10最右
+		buf[i] = (g_sensor.mask & (1u<<i)) ? '1' : '0';
 	buf[SENSOR_COUNT] = '\0';
 	OLED_ShowStr(0,16,buf,2);
 
-	//第二行小字:P=position(负左正右),C=压线路数
+	//P:position(负左正右) C:压线路数
 	n = 0;
 	buf[n++] = 'P'; buf[n++] = ':';
 	v = g_sensor.position;
@@ -198,7 +200,7 @@ static void Menu_DrawGray(void)
 	buf[n] = '\0';
 	OLED_ShowStr(0,32,buf,1);
 
-	//第三行小字:F过线计数 O角度环差速 C循迹修正(定位左右差速来源)
+	//F:过线计数 O:角度环差速 C:循迹修正
 	fl = flag_times;
 	n = 0;
 	buf[n++] = 'F'; buf[n++] = ':';
@@ -220,11 +222,11 @@ static void Menu_DrawGray(void)
 	buf[n] = '\0';
 	OLED_ShowStr(0,40,buf,1);
 
-	OLED_ShowChinese(0,48,g_sensor_menu[0]);	//返回,数组只有1项
+	OLED_ShowChinese(0,48,g_sensor_menu[0]);
 	OLED_RefreshRAM();
 }
 
-//系统设置页:标题16+3项16=64行
+//系统设置页
 static void Menu_DrawSet(void)
 {
 	uint8_t i,y;
@@ -240,8 +242,7 @@ static void Menu_DrawSet(void)
 	OLED_RefreshRAM();
 }
 
-
-//时间设置页:统计开机时长 时:分:秒
+//时间设置页:显示开机时长
 static void Menu_DrawTime(void)
 {
 	uint8_t buf[12];
@@ -266,11 +267,11 @@ static void Menu_DrawTime(void)
 	OLED_ShowChinese(0,0,(uint8_t *)"时间设置");
 	OLED_ShowChinese(0,16,(uint8_t *)"开机时间");
 	OLED_ShowStr(0,32,buf,2);
-	OLED_ShowChinese(0,48,g_set_menu[2]);	//> 返回
+	OLED_ShowChinese(0,48,g_set_menu[2]);
 	OLED_RefreshRAM();
 }
 
-//语言选择页:Chinese/English选项骨架,选中后记下语言,暂不折算全部菜单文字
+//语言选择页
 static void Menu_DrawLang(void)
 {
 	uint8_t i,y;
@@ -287,25 +288,25 @@ static void Menu_DrawLang(void)
 	OLED_RefreshRAM();
 }
 
-//按页面分发
+//按页面分发绘制
 static void Menu_Draw(void)
 {
 	switch(g_page)
 	{
 		case MENU_PAGE_MAIN:
-			Menu_DrawMain(); 
+			Menu_DrawMain();
 			break;
-		case MENU_PAGE_IMU: 
-			Menu_DrawImu(); 
+		case MENU_PAGE_IMU:
+			Menu_DrawImu();
 			break;
 		case MENU_PAGE_UART:
 			Menu_DrawUart();
 			break;
-		case MENU_PAGE_GRAY: 
+		case MENU_PAGE_GRAY:
 			Menu_DrawGray();
 			break;
-		case MENU_PAGE_SET: 
-			Menu_DrawSet(); 
+		case MENU_PAGE_SET:
+			Menu_DrawSet();
 			break;
 		case MENU_PAGE_TIME:
 			Menu_DrawTime();
@@ -316,13 +317,14 @@ static void Menu_Draw(void)
 	}
 }
 
-//PB11:主菜单1..4循环,设置页0..2循环,数据页不响应
+/* ---------------- 按键处理 ---------------- */
+//PB11:光标后移
 static void Menu_Next(void)
 {
 	if(g_page==MENU_PAGE_MAIN)
 	{
 		g_cursor++;
-		if(g_cursor>MENU_MAIN_CNT) g_cursor=1;	//回绕到1,不是0
+		if(g_cursor>MENU_MAIN_CNT) g_cursor=1;
 	}
 	else if(g_page==MENU_PAGE_SET)
 	{
@@ -336,7 +338,7 @@ static void Menu_Next(void)
 	}
 }
 
-//PC13:进入子页或返回
+//PC13:进入子页/返回
 static void Menu_Enter(void)
 {
 	switch(g_page)
@@ -366,23 +368,24 @@ static void Menu_Enter(void)
 			g_cursor=1;
 			break;
 
-		default:								//数据页一律回主菜单
+		default:		//数据页回主菜单
 			g_page=MENU_PAGE_MAIN;
 			g_cursor=1;
 			break;
 	}
 }
 
+/* ---------------- 接口 ---------------- */
 void Menu_Init(void)
 {
 	g_page = MENU_PAGE_MAIN;
 	g_cursor = 1;
 	g_disp_sem = 0;
 	g_live_tick = 0;
-	Menu_Draw();		//上电初始化直接画一屏,运行后由显示任务按信号量刷新
+	Menu_Draw();
 }
 
-//10ms调用:后台按键处理,只改菜单状态/数据并置显示信号量,不直接刷OLED
+//10ms后台按键处理,只改状态并置显示信号量
 void Menu_Task(void)
 {
 	uint8_t key;
@@ -393,7 +396,7 @@ void Menu_Task(void)
 	if(key & KEY_PB11){ Menu_Next(); g_disp_sem=1; }
 	if(key & KEY_PC13){ Menu_Enter(); g_disp_sem=1; }
 
-	//主菜单页:定时局部刷Yaw小字,只刷page0不打断控制环
+	//主菜单:定时局部刷Yaw
 	if(g_page==MENU_PAGE_MAIN)
 	{
 		now = HAL_GetTick();
@@ -403,7 +406,7 @@ void Menu_Task(void)
 			Menu_RefreshYaw();
 		}
 	}
-	//IMU和灰度页需要定时刷新数据
+	//IMU/灰度/时间页:定时刷新数据
 	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY || g_page==MENU_PAGE_TIME)
 	{
 		now = HAL_GetTick();
@@ -416,7 +419,7 @@ void Menu_Task(void)
 	}
 }
 
-//显示任务:由调度器周期调用,信号量为1才刷OLED并清0
+//显示任务:信号量为1才刷OLED
 void Menu_DispTask(void)
 {
 	if(g_disp_sem == 0) return;
@@ -441,5 +444,5 @@ void Menu_SetUartLine(uint8_t *line0,uint8_t *line1)
 
 void Menu_SetYaw(float yaw)
 {
-	g_yaw = yaw;				//只更新数据,刷屏交给200ms定时
+	g_yaw = yaw;
 }

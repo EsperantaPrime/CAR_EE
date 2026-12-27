@@ -190,9 +190,9 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
-  //1ms时基:任务表时间片倒计时(只对当前状态的任务减1,到点置Run)
+  //1ms时基:任务时间片倒计时
   TaskTimeSliceManage();
-	Control_1msTick();	//1ms分频:每10次执行Control_Task(定时中断控环)
+	Control_1msTick();	//10分频:每10次进一拍控制
   /* USER CODE END SysTick_IRQn 1 */
 }
 
@@ -204,7 +204,7 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /* USER CODE BEGIN 1 */
-//USART1锟斤拷锟斤拷锟叫讹拷:锟斤拷锟斤拷HAL锟街凤拷,锟截碉拷锟斤拷serial.c
+//USART1中断:交给HAL处理,回调在serial.c
 void USART1_IRQHandler(void)
 {
 	HAL_UART_IRQHandler(&huart1);

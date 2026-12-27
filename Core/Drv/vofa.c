@@ -1,8 +1,8 @@
-//驱动层:VOFA+ FireWater发送,只格式化不认识具体数据
+//驱动层:VOFA+ FireWater发送,不依赖printf
 #include "vofa.h"
 #include "serial.h"
 
-//把无符号整数拼进缓冲区(不用printf,避免链接浮点printf库)
+//无符号整数转字符串
 static char *VOFA_PutUint(char *p,uint32_t v)
 {
 	char tmp[10];
@@ -16,7 +16,7 @@ static char *VOFA_PutUint(char *p,uint32_t v)
 	return p;
 }
 
-//把一个浮点数按两位小数拼进缓冲区(放大100倍四舍五入,不用%f)
+//浮点数保留2位小数
 static char *VOFA_PutFloat2(char *p,float v)
 {
 	int32_t x;
@@ -30,7 +30,7 @@ static char *VOFA_PutFloat2(char *p,float v)
 	return p;
 }
 
-//发送8通道浮点,逗号分隔换行结尾,VOFA自动分列
+//发送8通道浮点,逗号分隔,换行结尾
 void VOFA_Send(float c1,float c2,float c3,float c4,float c5,float c6,float c7,float c8)
 {
 	float c[8];

@@ -1,4 +1,4 @@
-//硬件层:11路红外循迹传感器(最左一路故障已剔除),GPIO输入
+//驱动层:11路红外循迹传感器,GPIO输入
 #include "sensor.h"
 
 typedef struct
@@ -7,35 +7,36 @@ typedef struct
 	uint16_t pin;
 } Sensor_Pin;
 
-
+//引脚表:索引0最左..10最右{原编号}
 static const Sensor_Pin s_pin[SENSOR_COUNT] =
 {
-	{GPIOA,GPIO_PIN_8},  //0 编号13(原左2)
-	{GPIOB,GPIO_PIN_1},  //1 编号12
-	{GPIOA,GPIO_PIN_11}, //2 编号11
-	{GPIOB,GPIO_PIN_0},  //3 编号10
-	{GPIOA,GPIO_PIN_12}, //4 编号9
-	{GPIOA,GPIO_PIN_5},  //5 编号8
-	{GPIOA,GPIO_PIN_15}, //6 编号7
-	{GPIOA,GPIO_PIN_4},  //7 编号6
-	{GPIOB,GPIO_PIN_3},  //8 编号5
-	{GPIOB,GPIO_PIN_4},  //9 编号4
-	{GPIOB,GPIO_PIN_5},  //10 编号3(最右)
+	{GPIOA,GPIO_PIN_8},		//0(13)
+	{GPIOB,GPIO_PIN_1},		//1(12)
+	{GPIOA,GPIO_PIN_11},	//2(11)
+	{GPIOB,GPIO_PIN_0},		//3(10)
+	{GPIOA,GPIO_PIN_12},	//4(9)
+	{GPIOA,GPIO_PIN_5},		//5(8)
+	{GPIOA,GPIO_PIN_15},	//6(7)
+	{GPIOA,GPIO_PIN_4},		//7(6)
+	{GPIOB,GPIO_PIN_3},		//8(5)
+	{GPIOB,GPIO_PIN_4},		//9(4)
+	{GPIOB,GPIO_PIN_5},		//10(3)
 };
 
+//各路位置权重
 static const int16_t k_sensor_pos[SENSOR_COUNT] =
 {
 	-4500,-3500,-2500,-1500,-500,
 	500,1500,2500,3500,4500,5500
 };
 
-//读取11路并计算加权位置(原最左一路已剔除)
+//采样11路并算加权位置
 void Sensor_Read(Sensor_Data *data)
 {
 	uint8_t i;
-	uint16_t mask = 0;    //位图,bit0=最左有效路..bit10=最右
-	int32_t weight = 0;   //加权累加,用32位有符号防溢出
-	uint8_t count = 0;    //压线路数
+	uint16_t mask = 0;
+	int32_t weight = 0;
+	uint8_t count = 0;
 
 	if(data == 0) return;
 

@@ -1,4 +1,4 @@
-//驱动层:VOFA+上位机发送接口,FireWater协议
+//驱动层:VOFA+ FireWater发送
 #ifndef __VOFA_H
 #define __VOFA_H
 

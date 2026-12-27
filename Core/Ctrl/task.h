@@ -1,19 +1,21 @@
-//控制层:任务状态机,决定待机/运行/停车,并输出目标速度
+//控制层:任务状态机,决定待机/运行并输出速度与角度
 #ifndef __TASK_H
 #define __TASK_H
 
 #include "main.h"
 
+/* ---------------- 外部变量 ---------------- */
 extern uint16_t flag_times;		//过线次数,全局只读
 
-//任务状态
+/* ---------------- 类型 ---------------- */
 typedef enum
 {
-	TASK_IDLE,		//待机,电机不动
-	TASK_RUN		//运行中,按路段给速度
+	TASK_IDLE,		//待机
+	TASK_RUN		//运行
 } TaskState_t;
 
+/* ---------------- 函数 ---------------- */
 void Task_Init(void);
-void Task_Task(void);				//10ms周期调度
+void Task_Task(void);			//10ms周期调度
 
 #endif

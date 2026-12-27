@@ -4,7 +4,7 @@
 
 #include "main.h"
 
-//菜单页面编号
+/* ---------------- 宏定义 ---------------- */
 #define MENU_PAGE_MAIN		0	//主菜单
 #define MENU_PAGE_IMU		1	//IMU数据
 #define MENU_PAGE_UART		2	//串口消息
@@ -13,9 +13,10 @@
 #define MENU_PAGE_TIME		5	//时间设置
 #define MENU_PAGE_LANG		6	//语言选择
 
+/* ---------------- 函数 ---------------- */
 void Menu_Init(void);
-void Menu_Task(void);
-void Menu_DispTask(void);	//显示任务:信号量=1才刷OLED
+void Menu_Task(void);			//10ms后台按键处理
+void Menu_DispTask(void);		//显示任务:信号量置位才刷OLED
 uint8_t Menu_GetPage(void);
 void Menu_SetUartLine(uint8_t *line0,uint8_t *line1);
 void Menu_SetYaw(float yaw);

@@ -1,16 +1,13 @@
-//硬件层:电机驱动,方向脚电平与PWM占空比,对外只暴露带符号的设定值
+//驱动层:电机驱动,TB6612方向脚+PWM
 #include "motor.h"
 #include "tim.h"
 
-//PID输出量程上限(0~999)
-#define MOTOR_PWM_MAX		999
+/* ---------------- 宏定义 ---------------- */
+#define MOTOR_PWM_MAX		999		//PWM量程上限
+#define MOTOR_PWM_TOP		799		//TIM4 ARR,64MHz/4/800=20kHz
+#define MOTOR_DEAD_ZONE		120		//启动死区,约15%占空比
 
-//TIM4 ARR值(64MHz/4/800=20kHz)
-#define MOTOR_PWM_TOP		799
-
-//启动死区:约15%占空比,同原150/999
-#define MOTOR_DEAD_ZONE		120
-
+/* ---------------- 内部函数 ---------------- */
 //限幅
 static int16_t Motor_Limit(int16_t pwm)
 {
@@ -19,7 +16,7 @@ static int16_t Motor_Limit(int16_t pwm)
 	return pwm;
 }
 
-//设置单路电机:ch=0为A路,ch=1为B路
+//设置单路电机:left=CH4/PB9+PB12/PB13,right=CH3/PB8+PB14/PB15
 static void Motor_SetOne(uint16_t ch,int16_t pwm)
 {
 	uint16_t duty;
@@ -28,12 +25,9 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 	duty = (uint16_t)(pwm > 0 ? pwm : -pwm);
 	if(duty > 0)
 	{
-		//线性映射
 		duty = MOTOR_DEAD_ZONE + (MOTOR_PWM_TOP - MOTOR_DEAD_ZONE) * duty / MOTOR_PWM_MAX;
 	}
 
-	//实测物理接线左右反:软件left对应物理左轮=CH4/PB9+PB12/PB13
-	//软件right对应物理右轮=CH3/PB8+PB14/PB15(整块对调,方向极性与各自轮保持)
 	if(ch == left)
 	{
 		if(pwm > 0)
@@ -67,7 +61,6 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 		}
 		else
 		{
-			//两方向脚同高,TB6612强制刹车
 			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_14,GPIO_PIN_SET);
 			HAL_GPIO_WritePin(GPIOB,GPIO_PIN_15,GPIO_PIN_SET);
 		}
@@ -75,7 +68,8 @@ static void Motor_SetOne(uint16_t ch,int16_t pwm)
 	}
 }
 
-//设置两路电机:正值正转,负值反转,0刹车
+/* ---------------- 接口 ---------------- */
+//设两路电机:正值正转,负值反转,0刹车
 void Motor_SetPWM(int16_t pwma,int16_t pwmb)
 {
 	Motor_SetOne(left,pwma);

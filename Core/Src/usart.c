@@ -3,7 +3,7 @@
   ******************************************************************************
   * @file    usart.c
   * @brief   This file provides code for the configuration
-  *          of theï¿½ï¿½ USART instances.
+  *          of the USART instances.
   ******************************************************************************
   * @attention
   *
@@ -24,26 +24,28 @@
 #include <stdio.h>
 #include "serial.h"
 
-//printfï¿½Ø¶ï¿½ï¿½ï¿½USART1,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½,\nï¿½Ô¶ï¿½ï¿½ï¿½\r
+//printfÖØ¶¨Ïòµ½USART1,\n×Ô¶¯²¹\r
 int fputc(int ch, FILE *f)
 {
 	uint8_t d;
 
-	if(ch=='\n')			//ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½Ø³ï¿½,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	if(ch=='\n')			//²¹»Ø³µ
 	{
 		d = '\r';
 		HAL_UART_Transmit(&huart1,&d,1,0xFFFF);
 	}
 	d = (uint8_t)ch;
 	HAL_UART_Transmit(&huart1,&d,1,0xFFFF);
-	return ch;				//ï¿½ï¿½ï¿½ë·µï¿½ï¿½ch,ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
+	return ch;
 }
 
+//USART1½ÓÊÕÍê³É»Øµ÷
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
 	if(huart->Instance==USART1) Serial_OnRxByte();
 }
 
+//USART1½ÓÊÕ´íÎó»Øµ÷
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
 	if(huart->Instance==USART1) Serial_OnError();
@@ -217,4 +219,3 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 /* USER CODE BEGIN 1 */
 
 /* USER CODE END 1 */
-

@@ -1,15 +1,16 @@
-//OLED显示驱动:硬件I2C1,显存缓冲架构,0.96寸128x64
+//驱动层:OLED显示,I2C1,128x64,显存缓冲
 #include "oled.h"
 #include "oledfont.h"
 #include "cnfont.h"
 
-uint8_t ScreenBuffer[SCREEN_PAGE_NUM][SCREEN_COLUMN];
+uint8_t ScreenBuffer[SCREEN_PAGE_NUM][SCREEN_COLUMN];	//显存
 
-//底层写一个字节:addr=0x00命令,0x40数据
+//写1字节:addr=0x00命令,0x40数据
 static void I2C_WriteByte(uint8_t addr,uint8_t data)
 {
 	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,addr,I2C_MEMADD_SIZE_8BIT,&data,1,10);
 }
+
 static void WriteCmd(uint8_t cmd){ I2C_WriteByte(0x00,cmd); }
 
 //清显存
@@ -20,7 +21,8 @@ void OLED_ClearRAM(void)
 		for(n=0;n<128;n++)
 			ScreenBuffer[m][n]=0x00;
 }
-//刷屏:整屏1024字节,按页一次连写128字节(逐字节写一屏要100ms+,连写约25ms)
+
+//整屏刷新,按页连写
 void OLED_RefreshRAM(void)
 {
 	uint8_t m;
@@ -31,13 +33,14 @@ void OLED_RefreshRAM(void)
 	}
 }
 
-//只刷一页(page0~7):128字节,约12ms@100kHz,主菜单局部刷Yaw不打断控制环
+//刷新一页(page0~7)
 void OLED_RefreshPage(uint8_t page)
 {
 	if(page >= SCREEN_PAGE_NUM) return;
 	WriteCmd(0xb0+page);WriteCmd(0x00);WriteCmd(0x10);
 	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[page][0],SCREEN_COLUMN,50);
 }
+
 //初始化SSD1306
 void OLED_Init(void)
 {
@@ -55,7 +58,8 @@ void OLED_Init(void)
 	OLED_ClearRAM();
 	OLED_RefreshRAM();
 }
-//画点:x为0~127,y为0~63
+
+//画点
 static void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel)
 {
 	if(x>=0 && x<SCREEN_COLUMN && y>=0 && y<SCREEN_ROW)
@@ -64,7 +68,8 @@ static void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel)
 		else ScreenBuffer[y/8][x]&=~(0x01<<(y%8));
 	}
 }
-//字符串:x,y为像素坐标,TextSize=1为6x8,2为8x16,不自动刷屏
+
+//ASCII字符串,x,y像素坐标,TextSize 1=6x8 2=8x16
 void OLED_ShowStr(int16_t x,int16_t y,uint8_t ch[],uint8_t TextSize)
 {
 	int16_t c;
@@ -97,7 +102,8 @@ void OLED_ShowStr(int16_t x,int16_t y,uint8_t ch[],uint8_t TextSize)
 		j++;
 	}
 }
-//中文字符串:x,y为像素坐标,中英文混排,按GBK内码查字库,不折行,放不下就截断
+
+//中文/ASCII混排,按GBK内码查16x16字库,不折行
 void OLED_ShowChinese(int16_t x,int16_t y,uint8_t *ch)
 {
 	uint16_t i;
@@ -107,8 +113,7 @@ void OLED_ShowChinese(int16_t x,int16_t y,uint8_t *ch)
 	if(ch==0) return;
 	while(ch[len]!='\0')
 	{
-		//ASCII走8x16西文字模,一个占8像素,与16像素汉字同高
-		if(ch[len]<0x80)
+		if(ch[len]<0x80)		//ASCII走8x16字模
 		{
 			if(127-x<8) break;
 			one[0]=ch[len];one[1]='\0';
@@ -116,7 +121,6 @@ void OLED_ShowChinese(int16_t x,int16_t y,uint8_t *ch)
 			x+=8;len++;
 			continue;
 		}
-		//一个汉字16像素,剩余宽度不够就停,不换行,避免压到下一行
 		if(127-x<16) break;
 		found=0;
 		for(i=0;i<sizeof(F16x16_CN)/sizeof(GB2312_CN);i++)
@@ -136,5 +140,3 @@ void OLED_ShowChinese(int16_t x,int16_t y,uint8_t *ch)
 		if(found==0) len++;
 	}
 }
-
-
