@@ -154,19 +154,10 @@ void Control_Task(void)
 	}
 
 	Sensor_Read(&g_sensor);
-	//直段(奇)不循迹,弧线段(偶)循迹
-	if((flag_times % 2) != 0)
-	{
-		Line_Reset();
-		correct = 0;
-	}
-	else
-	{
-		correct = Line_GetCorrection(&g_sensor);
-	}
+	correct = Line_GetCorrection(&g_sensor);
 
-	//角度环:直段保持预设角,弧线段仅调整段使能
-	if(((flag_times % 2) != 0) || angle_enable_flag == 1) offset = Angle_GetOffset();
+	//角度环:仅弧线段调整段使能
+	if(angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
 
 	if(s_pivot == 0)

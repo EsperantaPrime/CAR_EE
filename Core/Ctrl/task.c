@@ -1,36 +1,22 @@
-//控制层:任务状态机,上电自动发车
-//直段(flag奇):原地校准->定长直行->原地扫线;弧线段(flag偶):调整段角度环+循迹
+//控制层:任务状态机,全程循迹,上电自动发车
 #include "task.h"
 #include "control.h"
 #include "sensor.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			30		//正常速度,脉冲/10ms
-#define TASK_RUN_PULSES		5295	//直段定长,左右平均脉冲累计值
+#define TASK_SPEED			30		//运行速度,脉冲/10ms
 #define TASK_SYNC_WINDOW	5000	//起点线判定窗口,脉冲
 
-#define TASK_ANGLE_A		35.234834f	//直段预设角 atan(76/100)-2
+#define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
 #define TASK_ANGLE_C		144.765166f	//180-A
 #define TASK_ANGLE_B		(-35.234834f)	//弧线段调整角
 #define TASK_ANGLE_D		215.234834f	//180+A
 
-#define TASK_ANGLE_TOL		2.0f	//原地校准到位容差,度
-#define TASK_SWEEP_RANGE	20.0f	//扫线范围,预设角±20°
-
-#define TASK_ENTER_SPEED	12		//入弧降速
-#define TASK_ENTER_TICKS	20		//降速持续拍数
-
-/* ---------------- 类型 ---------------- */
-enum { SEG_ROTATE = 0, SEG_DRIVE, SEG_SWEEP };	//直段子步骤
-
 /* ---------------- 变量 ---------------- */
 uint16_t flag_times;		//过线次数
-static uint8_t seg_step;	//直段子步骤
 static uint8_t last_line;	//上一拍压线状态
 static uint8_t sync_stage;	//0=等起点线,1=已压起点线,2=正常计数
 static uint8_t release_cnt;	//离开线连续拍数
-static uint8_t enter_cnt;	//入弧降速剩余拍数
-static int8_t sweep_dir;	//扫线方向:1=正向,-1=反向
 static uint32_t seg_pulses;	//本段累计脉冲(左右平均)
 static uint32_t start_ms;	//上电计时起点
 static TaskState_t act_state;	//当前状态
@@ -123,11 +109,9 @@ void Task_Init(void)
 	act_state = TASK_IDLE;
 	start_ms = HAL_GetTick();
 	flag_times = 1;
-	seg_step = SEG_DRIVE;
 	last_line = 0;
 	sync_stage = 0;
 	release_cnt = 0;
-	enter_cnt = 0;
 	seg_pulses = 0;
 	last_seg = 0;
 	adjust_done = 0;
@@ -137,8 +121,7 @@ void Task_Init(void)
 void Task_Task(void)
 {
 	int16_t al,ar;
-	float yaw,d;
-	uint16_t flag;
+	float yaw;
 
 	Sensor_Read(&act_sensor);
 
@@ -150,8 +133,7 @@ void Task_Task(void)
 			Mode_Sync(&act_sensor);
 			flag_times = 1;
 			last_seg = 1;
-			seg_step = SEG_DRIVE;
-			Control_SetPivot(0);
+			adjust_done = 0;
 			Control_SetAngleEnable(0);
 			Control_SetAngle(TASK_ANGLE_A);
 			Control_SetTarget(TASK_SPEED,TASK_SPEED);
@@ -164,6 +146,13 @@ void Task_Task(void)
 		return;
 	}
 
+	//本拍里程累计:上一拍左右实测脉冲取平均
+	al = Control_GetActualLeft();
+	ar = Control_GetActualRight();
+	if(al < 0) al = -al;
+	if(ar < 0) ar = -ar;
+	seg_pulses += (uint32_t)((al + ar) / 2);
+
 	//对齐窗口内没压到线,视为无起点线,直接正常计数
 	if(sync_stage == 0 && seg_pulses >= TASK_SYNC_WINDOW)
 	{
@@ -174,117 +163,42 @@ void Task_Task(void)
 
 	Mode_Update(&act_sensor);
 
-	flag = flag_times;
-
-	//进新段首拍:设角度与速度
-	if(flag != last_seg)
+	//进新段首拍:设目标角,偶段复位调整锁存
+	if(flag_times != last_seg)
 	{
-		last_seg = flag;
-		adjust_done = 0;
+		last_seg = flag_times;
 		seg_pulses = 0;
-		if((flag % 2) == 1)
+		adjust_done = 0;
+		if((flag_times % 2) == 1)
 		{
-			seg_step = SEG_ROTATE;
-			enter_cnt = 0;
 			Control_SetAngle(Seg_Angle());
 			Control_SetAngleEnable(0);
-			Control_SetPivot(1);
-			Control_SetTarget(0,0);
+		}
+		else if((flag_times % 4) == 2)
+		{
+			Control_SetAngle(TASK_ANGLE_B);
 		}
 		else
 		{
-			if((flag % 4) == 2) Control_SetAngle(TASK_ANGLE_B);
-			else Control_SetAngle(TASK_ANGLE_D);
-			Control_SetPivot(0);
-			enter_cnt = TASK_ENTER_TICKS;
-			Control_SetTarget(TASK_ENTER_SPEED,TASK_ENTER_SPEED);
+			Control_SetAngle(TASK_ANGLE_D);
 		}
 	}
 
-	//直段:校准 -> 定长直行 -> 扫线
-	if((flag_times % 2) == 1)
+	//偶段调整段:未到位开角度环,到位后本段锁定关闭
+	if((flag_times % 2) == 0)
 	{
-		switch(seg_step)
+		if((flag_times % 4) == 2)
 		{
-			case SEG_ROTATE:		//原地转到预设角
-				Control_SetPivot(1);
-				Control_SetTarget(0,0);
-				yaw = Control_GetYaw();
-				d = yaw - Seg_Angle();
-				if(d < 0) d = -d;
-				if(d <= TASK_ANGLE_TOL)
-				{
-					Control_SetPivot(0);
-					seg_pulses = 0;
-					seg_step = SEG_DRIVE;
-					Control_SetTarget(TASK_SPEED,TASK_SPEED);
-				}
-				break;
-
-			case SEG_DRIVE:			//保角直行,累计脉冲到定长
-				al = Control_GetActualLeft();
-				ar = Control_GetActualRight();
-				if(al < 0) al = -al;
-				if(ar < 0) ar = -ar;
-				seg_pulses += (uint32_t)((al + ar) / 2);
-				if(seg_pulses >= TASK_RUN_PULSES)
-				{
-					seg_step = SEG_SWEEP;
-					sweep_dir = 1;
-					Control_SetPivot(1);
-					Control_SetTarget(0,0);
-					Control_SetAngle(Seg_Angle() + TASK_SWEEP_RANGE * (float)sweep_dir);
-				}
-				else
-				{
-					Control_SetTarget(TASK_SPEED,TASK_SPEED);
-				}
-				break;
-
-			case SEG_SWEEP:			//原地±20°扫线,压线由Mode_Update推进
-				Control_SetPivot(1);
-				Control_SetTarget(0,0);
-				yaw = Control_GetYaw();
-				d = Seg_Angle() + TASK_SWEEP_RANGE * (float)sweep_dir;
-				if((sweep_dir > 0 && yaw >= d) || (sweep_dir < 0 && yaw <= d))
-				{
-					sweep_dir = (int8_t)(-sweep_dir);
-					Control_SetAngle(Seg_Angle() + TASK_SWEEP_RANGE * (float)sweep_dir);
-				}
-				break;
-
-			default:
-				break;
-		}
-		return;
-	}
-
-	//弧线段调整段:未到位开角度环,到位后锁定
-	switch(flag_times % 4)
-	{
-		case 2:
 			yaw = Control_GetYaw();
 			if(yaw <= TASK_ANGLE_B) adjust_done = 1;
-			Control_SetAngleEnable(adjust_done == 0 ? 1 : 0);
-			break;
-		case 0:
+		}
+		else
+		{
 			yaw = Control_GetYaw();
 			if(yaw >= TASK_ANGLE_D) adjust_done = 1;
-			Control_SetAngleEnable(adjust_done == 0 ? 1 : 0);
-			break;
-		default:
-			break;
+		}
+		Control_SetAngleEnable(adjust_done == 0 ? 1 : 0);
 	}
 
-	//入弧降速倒计时,归零回正常速度
-	if(enter_cnt > 0)
-	{
-		enter_cnt--;
-		if(enter_cnt == 0) Control_SetTarget(TASK_SPEED,TASK_SPEED);
-		else Control_SetTarget(TASK_ENTER_SPEED,TASK_ENTER_SPEED);
-	}
-	else
-	{
-		Control_SetTarget(TASK_SPEED,TASK_SPEED);
-	}
+	Control_SetTarget(TASK_SPEED,TASK_SPEED);
 }
