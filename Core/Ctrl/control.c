@@ -154,18 +154,10 @@ void Control_Task(void)
 	}
 
 	Sensor_Read(&g_sensor);
-	//直段(奇)不循迹,弧线段(偶)循迹
-	if((flag_times % 2) != 0)
-	{
-		Line_Reset();
-		correct = 0;
-	}
-	else
-	{
-		correct = Line_GetCorrection(&g_sensor);
-	}
+	//两段都循迹,丢线时修正自动回0
+	correct = Line_GetCorrection(&g_sensor);
 
-	//角度环:直段保持预设角,弧线段仅调整段使能
+	//角度环:直段(奇)常开,弧段(偶)由angle_enable_flag按Yaw门限控制
 	if(((flag_times % 2) != 0) || angle_enable_flag == 1) offset = Angle_GetOffset();
 	else offset = 0;
 
