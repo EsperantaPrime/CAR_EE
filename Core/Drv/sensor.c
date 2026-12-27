@@ -26,7 +26,7 @@ static const Sensor_Pin s_pin[SENSOR_COUNT] =
 //各路位置权重
 static const int16_t k_sensor_pos[SENSOR_COUNT] =
 {
-	-7500,-6000,-4500,-3000,-1500,0,
+	-10000,-8000,-6000,-4000,-2000,0,
 	1500,3000,4500,6000,7500
 };
 
