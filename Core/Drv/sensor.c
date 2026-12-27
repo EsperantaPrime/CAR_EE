@@ -27,7 +27,7 @@ static const Sensor_Pin s_pin[SENSOR_COUNT] =
 static const int16_t k_sensor_pos[SENSOR_COUNT] =
 {
 	-10000,-8000,-6000,-4000,-2000,0,
-	1500,3000,4500,6000,7500
+	2000,4000,6000,8000,10000
 };
 
 //采样11路并算加权位置

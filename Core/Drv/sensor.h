@@ -12,7 +12,7 @@
 typedef struct
 {
 	uint16_t mask;		//位图,bit0=最左..bit10=最右
-	int16_t position;	//加权位置,-10000~+7500,PA5为0
+	int16_t position;	//加权位置,-10000~+10000,PA5为0
 	uint8_t count;		//压线路数
 	uint8_t present;	//1=检测到黑线
 } Sensor_Data;

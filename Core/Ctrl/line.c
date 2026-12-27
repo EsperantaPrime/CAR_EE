@@ -13,7 +13,7 @@ void Line_Reset(void)
 	corr = 0.0f;
 }
 
-//算循迹修正:误差=position/1000,单位路(-10~+7.5)
+//算循迹修正:误差=position/1000,单位路(-10~+10)
 int16_t Line_GetCorrection(Sensor_Data *data)
 {
 	float e,du;
