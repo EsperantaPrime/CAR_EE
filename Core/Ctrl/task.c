@@ -9,10 +9,10 @@
 #define TASK_RUN_PULSES		5295	//直段定长,左右平均脉冲累计值
 #define TASK_SYNC_WINDOW	5000	//起点线判定窗口,脉冲
 
-#define TASK_ANGLE_A		35.374752f	//直段预设角 atan(71/100)
-#define TASK_ANGLE_C		144.625248f	//180-A
-#define TASK_ANGLE_B		(-35.374752f)	//弧线段调整角
-#define TASK_ANGLE_D		215.374752f	//180+A
+#define TASK_ANGLE_A		37.234834f	//直段预设角 atan(76/100)
+#define TASK_ANGLE_C		142.765166f	//180-A
+#define TASK_ANGLE_B		(-37.234834f)	//弧线段调整角
+#define TASK_ANGLE_D		217.234834f	//180+A
 
 #define TASK_ANGLE_TOL		2.0f	//原地校准到位容差,度
 #define TASK_SWEEP_RANGE	20.0f	//扫线范围,预设角±20°
