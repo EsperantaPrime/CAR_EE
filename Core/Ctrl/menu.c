@@ -102,7 +102,7 @@ static void Menu_Fmt1(int16_t v,uint8_t *buf)
 }
 
 /* ---------------- 页面绘制 ---------------- */
-//主菜单:标题固定,选项滚动3行,标题右侧显示Yaw
+//主菜单:标题固定,选项滚动3行
 static void Menu_DrawMain(void)
 {
 	uint8_t i,idx,y;
@@ -110,13 +110,6 @@ static void Menu_DrawMain(void)
 
 	OLED_ClearRAM();
 	OLED_ShowChinese(0,0,g_main_menu[0]);
-	{
-		uint8_t ybuf[16];
-		int16_t yv = (int16_t)(g_yaw*10.0f);
-		Menu_Fmt1(yv,ybuf);
-		OLED_ShowStr(52,0,(uint8_t *)"Y",1);
-		OLED_ShowStr(58,0,ybuf,1);
-	}
 	for(i=0;i<MENU_ROWS;i++)
 	{
 		idx = (uint8_t)(top+i);
@@ -126,21 +119,6 @@ static void Menu_DrawMain(void)
 		if(idx==g_cursor) Menu_InvertRow(y);
 	}
 	OLED_RefreshRAM();
-}
-
-//主菜单Yaw局部刷新,只刷page0
-static void Menu_RefreshYaw(void)
-{
-	uint8_t ybuf[16];
-	int16_t yv;
-	uint8_t i;
-
-	for(i=52;i<SCREEN_COLUMN;i++) ScreenBuffer[0][i] = 0;
-	yv = (int16_t)(g_yaw*10.0f);
-	Menu_Fmt1(yv,ybuf);
-	OLED_ShowStr(52,0,(uint8_t *)"Y",1);
-	OLED_ShowStr(58,0,ybuf,1);
-	OLED_RefreshPage(0);
 }
 
 //IMU页:显示Yaw
@@ -396,16 +374,6 @@ void Menu_Task(void)
 	if(key & KEY_PB11){ Menu_Next(); g_disp_sem=1; }
 	if(key & KEY_PC13){ Menu_Enter(); g_disp_sem=1; }
 
-	//主菜单:定时局部刷Yaw
-	if(g_page==MENU_PAGE_MAIN)
-	{
-		now = HAL_GetTick();
-		if((now-g_live_tick)>=MENU_LIVE_MS)
-		{
-			g_live_tick = now;
-			Menu_RefreshYaw();
-		}
-	}
 	//IMU/灰度/时间页:定时刷新数据
 	if(g_page==MENU_PAGE_IMU || g_page==MENU_PAGE_GRAY || g_page==MENU_PAGE_TIME)
 	{
