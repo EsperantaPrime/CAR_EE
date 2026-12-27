@@ -2,7 +2,13 @@
 #include "imu.h"
 #include "usart.h"
 
-static float s_yaw = 0.0f;	//航向角,度,-180~180
+#define YAW_GAIN_POS	1.01408f	//正向标度补偿 360/355
+#define YAW_GAIN_NEG	1.00559f	//负向标度补偿 360/358
+#define YAW_NOISE_DEG	0.1f		//小于该增量视为噪声,不补偿
+
+static float s_yaw = 0.0f;	//补偿后航向角,度,-180~180
+static float s_raw = 0.0f;	//上帧原始Yaw,度
+static uint8_t s_raw_valid = 0;	//1=已收首帧
 
 //串口2中断配置
 void uart2_init(uint32_t bound)
@@ -32,7 +38,26 @@ static void CopeSerial2Data(unsigned char ucData)
 	if (ucRxBuffer[1] == 0xBB)
 	{
 		short yaw = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
-		s_yaw = (float)yaw / 32768.0f * 180.0f;
+		float raw = (float)yaw / 32768.0f * 180.0f;
+		float d;
+
+		if (s_raw_valid == 0)
+		{
+			s_raw = raw;
+			s_yaw = raw;
+			s_raw_valid = 1;
+			return;
+		}
+		d = raw - s_raw;
+		s_raw = raw;
+		if (d > 180.0f) d -= 360.0f;
+		if (d < -180.0f) d += 360.0f;
+		//按转向做标度补偿,小增量原样累加
+		if (d > YAW_NOISE_DEG) s_yaw += d * YAW_GAIN_POS;
+		else if (d < -YAW_NOISE_DEG) s_yaw += d * YAW_GAIN_NEG;
+		else s_yaw += d;
+		if (s_yaw > 180.0f) s_yaw -= 360.0f;
+		if (s_yaw < -180.0f) s_yaw += 360.0f;
 	}
 }
 
