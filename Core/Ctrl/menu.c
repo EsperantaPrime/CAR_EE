@@ -35,11 +35,6 @@ static uint8_t *const g_UART_menu[MENU_SET_CNT - 2] =
 	(uint8_t *)"> 返回",
 };
 
-static uint8_t *const g_sensor_menu[MENU_SET_CNT - 2] =
-{
-	(uint8_t *)"> 返回",
-};
-
 static uint8_t *const g_set_menu[MENU_SET_CNT] =
 {
 	(uint8_t *)"时间设置",
@@ -150,7 +145,7 @@ static void Menu_DrawUart(void)
 //灰度页:11位状态+P/C+F/O/C
 static void Menu_DrawGray(void)
 {
-	uint8_t buf[24],i,n;
+	uint8_t buf[32],i,n;
 	uint8_t tmp[6];
 	int16_t v;
 	uint16_t fl;
@@ -200,7 +195,37 @@ static void Menu_DrawGray(void)
 	buf[n] = '\0';
 	OLED_ShowStr(0,40,buf,1);
 
-	OLED_ShowChinese(0,48,g_sensor_menu[0]);
+	//弧段定标:S进弧角 E出弧角 T拍数
+	n = 0;
+	buf[n++] = 'S'; buf[n++] = ':';
+	Menu_Fmt1(arc_cal_yaw_s,&buf[n]);
+	while(buf[n] != '\0') n++;
+	buf[n++] = ' '; buf[n++] = 'E'; buf[n++] = ':';
+	Menu_Fmt1(arc_cal_yaw_e,&buf[n]);
+	while(buf[n] != '\0') n++;
+	buf[n++] = ' '; buf[n++] = 'T'; buf[n++] = ':';
+	v = (int16_t)arc_cal_ticks;
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 5);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n] = '\0';
+	OLED_ShowStr(0,48,buf,1);
+
+	//弧段定标:L/R左右累计脉冲
+	n = 0;
+	buf[n++] = 'L'; buf[n++] = ':';
+	v = (int16_t)arc_cal_pl;
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n++] = ' '; buf[n++] = 'R'; buf[n++] = ':';
+	v = (int16_t)arc_cal_pr;
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n] = '\0';
+	OLED_ShowStr(0,56,buf,1);
+
 	OLED_RefreshRAM();
 }
 

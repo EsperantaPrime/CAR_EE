@@ -38,6 +38,14 @@ static Sensor_Data act_sensor;	//本拍灰度
 static uint16_t last_seg;	//上次段号
 static uint8_t adjust_done;	//调整段角度已到位
 
+/* ---------------- 弧段定标 ---------------- */
+uint32_t arc_cal_pl,arc_cal_pr;		//最近弧段左右累计脉冲
+uint16_t arc_cal_ticks;				//最近弧段拍数
+int16_t arc_cal_yaw_s,arc_cal_yaw_e;	//最近弧段进/出角,度x10
+static uint32_t arc_pl,arc_pr;		//当前弧段累计脉冲
+static uint16_t arc_ticks;			//当前弧段拍数
+static float arc_yaw_s;				//进弧时航向角
+
 /* ---------------- 内部函数 ---------------- */
 //当前直段预设角:flag%4==1/3取A/C
 static float Seg_Angle(void)
@@ -139,6 +147,7 @@ void Task_Task(void)
 	int16_t al,ar;
 	float yaw,d;
 	uint16_t flag;
+	uint8_t new_seg;
 
 	Sensor_Read(&act_sensor);
 
@@ -179,10 +188,19 @@ void Task_Task(void)
 	}
 
 	flag = flag_times;
+	new_seg = (flag != last_seg) ? 1 : 0;
 
-	//进新段首拍:设角度与速度
-	if(flag != last_seg)
+	//段号变化:锁存上一弧段定标;进新段首拍设角度与速度
+	if(new_seg != 0)
 	{
+		if(last_seg >= 2 && (last_seg % 2) == 0)
+		{
+			arc_cal_pl = arc_pl;
+			arc_cal_pr = arc_pr;
+			arc_cal_ticks = arc_ticks;
+			arc_cal_yaw_s = (int16_t)(arc_yaw_s * 10.0f);
+			arc_cal_yaw_e = (int16_t)(Control_GetYaw() * 10.0f);
+		}
 		last_seg = flag;
 		adjust_done = 0;
 		seg_pulses = 0;
@@ -263,6 +281,25 @@ void Task_Task(void)
 				break;
 		}
 		return;
+	}
+
+	//弧段定标:进弧首拍清累计,之后每拍累加左右脉冲与拍数
+	if(new_seg != 0)
+	{
+		arc_pl = 0;
+		arc_pr = 0;
+		arc_ticks = 0;
+		arc_yaw_s = Control_GetYaw();
+	}
+	else
+	{
+		al = Control_GetActualLeft();
+		ar = Control_GetActualRight();
+		if(al < 0) al = -al;
+		if(ar < 0) ar = -ar;
+		arc_pl += (uint32_t)al;
+		arc_pr += (uint32_t)ar;
+		arc_ticks++;
 	}
 
 	//弧线段调整段:未到位开角度环,到位后锁定

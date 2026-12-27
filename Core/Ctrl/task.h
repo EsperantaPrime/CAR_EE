@@ -6,6 +6,9 @@
 
 /* ---------------- 外部变量 ---------------- */
 extern uint16_t flag_times;		//过线次数,全局只读
+extern uint32_t arc_cal_pl,arc_cal_pr;		//最近弧段左右累计脉冲
+extern uint16_t arc_cal_ticks;				//最近弧段拍数
+extern int16_t arc_cal_yaw_s,arc_cal_yaw_e;	//最近弧段进/出角,度x10
 
 /* ---------------- 类型 ---------------- */
 typedef enum
