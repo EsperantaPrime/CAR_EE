@@ -1,5 +1,5 @@
 //控制层:任务状态机,上电自动发车,按分段流程逻辑按flag_times编排分段
-//flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开关角度环,目标B/D);全程循迹
+//flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
 #include "task.h"
 #include "control.h"
 #include "sensor.h"
@@ -17,7 +17,9 @@
 uint16_t flag_times;		//过线次数
 static uint8_t last_line;	//上一拍压线状态
 static uint8_t sync_stage;	//起点线对齐:0=等起点线,1=已压起点线等离开,2=正常计数
-static uint8_t release_cnt;	//离开起点线连续拍数
+static uint8_t release_cnt;	//起点线离开/弧段全白连续拍数
+static uint8_t arc_done;	//弧段角度环已到位锁存,防Yaw折返后重开
+static uint16_t last_flag;	//上一拍段号,用于换段清锁存
 static Sensor_Data act_sensor;	//本拍灰度
 static TaskState_t act_state;	//当前状态
 static uint32_t start_ms;	//上电计时起点
@@ -44,11 +46,9 @@ static void Mode_Sync(const Sensor_Data *d)
 	sync_stage = (pressed != 0) ? 1 : 0;
 }
 
-//过线计数:压线/离线边沿各+1,单拍确认
+//段切换:压线(>=2路)单拍确认进弧,离线(全白连续2拍)确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
-	uint8_t now;
-
 	if(sync_stage == 0)
 	{
 		if(d->count >= 1)
@@ -78,11 +78,31 @@ static void Mode_Update(const Sensor_Data *d)
 		return;
 	}
 
-	now = (d->count >= 1) ? 1 : 0;
-	if(now != last_line)
+	if(last_line == 0)
 	{
-		flag_times++;
-		last_line = now;
+		if(d->count >= 2)		//压线:>=2路才算
+		{
+			flag_times++;
+			last_line = 1;
+			release_cnt = 0;
+		}
+	}
+	else
+	{
+		if(d->count == 0)		//离线:全白连续2拍才算
+		{
+			release_cnt++;
+			if(release_cnt >= 2)
+			{
+				flag_times++;
+				last_line = 0;
+				release_cnt = 0;
+			}
+		}
+		else
+		{
+			release_cnt = 0;
+		}
 	}
 }
 
@@ -95,6 +115,8 @@ void Task_Init(void)
 	last_line = 0;
 	sync_stage = 0;
 	release_cnt = 0;
+	arc_done = 0;
+	last_flag = 0;
 	seg_target = 0.0f;
 }
 
@@ -126,6 +148,12 @@ void Task_Task(void)
 
 	Mode_Update(&act_sensor);
 
+	if(flag_times != last_flag)	//换段清弧段锁存
+	{
+		last_flag = flag_times;
+		arc_done = 0;
+	}
+
 	if(flag_times >= TASK_FINISH_FLAGS)
 	{
 		Control_Stop();
@@ -141,13 +169,14 @@ void Task_Task(void)
 			break;
 		case 2:
 			yaw = Control_GetYaw();
-			if(yaw > TASK_ANGLE_B)
+			if(arc_done == 0 && yaw > TASK_ANGLE_B)
 			{
 				Angle_SetOnce(TASK_ANGLE_B);
 				Control_SetAngleEnable(1);
 			}
 			else
 			{
+				arc_done = 1;	//已到B或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
@@ -156,13 +185,14 @@ void Task_Task(void)
 			break;
 		default:	//flag%4==0
 			yaw = Control_GetYaw();
-			if(yaw < TASK_ANGLE_D)
+			if(arc_done == 0 && yaw < TASK_ANGLE_D)
 			{
 				Angle_SetOnce(TASK_ANGLE_D);
 				Control_SetAngleEnable(1);
 			}
 			else
 			{
+				arc_done = 1;	//已到D或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
