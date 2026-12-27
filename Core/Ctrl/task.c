@@ -172,7 +172,11 @@ void Task_Task(void)
 		release_cnt = 0;
 	}
 
-	Mode_Update(&act_sensor);
+	//原地校准期间屏蔽过线计数,防转头扫过弧线误计flag
+	if(!(((flag_times % 2) == 1) && seg_step == SEG_ROTATE))
+	{
+		Mode_Update(&act_sensor);
+	}
 
 	flag = flag_times;
 
@@ -218,6 +222,8 @@ void Task_Task(void)
 					seg_pulses = 0;
 					seg_step = SEG_DRIVE;
 					Control_SetTarget(TASK_SPEED,TASK_SPEED);
+					last_line = (act_sensor.count >= 2) ? 1 : 0;	//校准结束按当前灰度重对齐
+					release_cnt = 0;
 				}
 				break;
 
