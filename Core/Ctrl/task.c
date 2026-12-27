@@ -46,7 +46,7 @@ static void Mode_Sync(const Sensor_Data *d)
 	sync_stage = (pressed != 0) ? 1 : 0;
 }
 
-//段切换:压线(>=2路)单拍确认进弧,离线(全白连续2拍)确认出弧
+//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
 	if(sync_stage == 0)
@@ -80,7 +80,7 @@ static void Mode_Update(const Sensor_Data *d)
 
 	if(last_line == 0)
 	{
-		if(d->count >= 2)		//压线:>=2路才算
+		if(d->count >= 1)		//压线:1路即算
 		{
 			flag_times++;
 			last_line = 1;
