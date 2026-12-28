@@ -12,10 +12,10 @@
 #define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MIN_ODO	2000	//压线提前的最小里程,防转完还压着弧尾线
 
-#define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
-#define TASK_ANGLE_C		144.765166f	//180-A
-#define TASK_ANGLE_B		(-35.234834f)	//弧段调整角
-#define TASK_ANGLE_D		215.234834f	//180+A
+#define TASK_ANGLE_A		38.659808f	//直段目标角 atan(80/100),按R=40标准
+#define TASK_ANGLE_C		141.340192f	//180-A
+#define TASK_ANGLE_B		(-38.659808f)	//弧段调整角
+#define TASK_ANGLE_D		218.659808f	//180+A
 
 /* ---------------- 变量 ---------------- */
 uint16_t flag_times;		//过线次数
