@@ -5,11 +5,11 @@
 #include "sensor.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define LINE_KP        7.0f	//比例
-#define LINE_KI        30.0f	//积分
+#define LINE_KP        8.75f	//比例(原7,随速度+25%)
+#define LINE_KI        37.5f	//积分(原30,随速度+25%)
 #define LINE_KD        0.0f		//微分
 #define LINE_PERIOD    0.01f	//控制周期,单位s
-#define LINE_CORR_MAX  20		//输出限幅±20脉冲
+#define LINE_CORR_MAX  25		//输出限幅±25脉冲(原20,随速度+25%)
 
 /* ---------------- 函数 ---------------- */
 //算循迹修正:正值右转,负值左转,丢线保持上次修正

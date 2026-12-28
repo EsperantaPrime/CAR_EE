@@ -14,10 +14,10 @@
 #include <string.h>
 
 /* ---------------- 宏定义 ---------------- */
-#define ANGLE_LIMIT		10		//角度环输出限幅,单位脉冲/10ms
+#define ANGLE_LIMIT		12		//角度环输出限幅,单位脉冲/10ms(原10,随速度+25%取整)
 #define PIVOT_SPEED		25		//原地转单轮目标速度,脉冲/10ms(原20,整体提速25%)
-#define ANG_KP			(-1.0f)	//角度环比例
-#define ANG_KD			(-20.0f)//角度环微分
+#define ANG_KP			(-1.25f)	//角度环比例(原-1.0,随速度+25%)
+#define ANG_KD			(-25.0f)//角度环微分(原-20,随速度+25%)
 
 #define VEL_KP			(5.0f)	//速度环比例
 #define VEL_KI			(20.0f)	//速度环积分
