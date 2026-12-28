@@ -20,8 +20,7 @@ int16_t Line_GetCorrection(Sensor_Data *data)
 
 	if(data->present == 0)
 	{
-		Line_Reset();
-		return 0;
+		return (int16_t)corr;	//丢线:不清历史,保持上次修正,换段由任务层清
 	}
 
 	e = (float)data->position / 1000.0f;

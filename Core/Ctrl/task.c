@@ -3,6 +3,7 @@
 #include "task.h"
 #include "control.h"
 #include "sensor.h"
+#include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
 #define TASK_SPEED			30		//正常速度,脉冲/10ms
@@ -16,8 +17,8 @@
 /* ---------------- 变量 ---------------- */
 uint16_t flag_times;		//过线次数
 static uint8_t last_line;	//上一拍压线状态
-static uint8_t sync_stage;	//起点线对齐:0=等起点线,1=已压起点线等离开,2=正常计数
-static uint8_t release_cnt;	//起点线离开/弧段全白连续拍数
+static uint8_t release_cnt;	//弧段全白连续拍数
+static uint8_t press_cnt;	//弧段压线连续拍数
 static uint8_t arc_done;	//弧段角度环已到位锁存,防Yaw折返后重开
 static uint16_t last_flag;	//上一拍段号,用于换段清锁存
 static Sensor_Data act_sensor;	//本拍灰度
@@ -36,55 +37,25 @@ static void Angle_SetOnce(float target)
 	}
 }
 
-//发车对齐:压线等离开,没压等首次压到线,都不计数
-static void Mode_Sync(const Sensor_Data *d)
-{
-	uint8_t pressed = (d->count >= 1) ? 1 : 0;
-
-	last_line = pressed;
-	release_cnt = 0;
-	sync_stage = (pressed != 0) ? 1 : 0;
-}
-
-//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
+//段切换:压线(>=1路)连续2拍确认进弧,离线(全白连续2拍)确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
-	if(sync_stage == 0)
+	if(last_line == 0)
 	{
-		if(d->count >= 1)
+		if(d->count >= 1)		//压线:1路即算,连续2拍防白地单拍误检
 		{
-			sync_stage = 1;
-			last_line = 1;
-			release_cnt = 0;
-		}
-		return;
-	}
-	if(sync_stage == 1)
-	{
-		if(d->count == 0)
-		{
-			release_cnt++;
-			if(release_cnt >= 3)
+			press_cnt++;
+			if(press_cnt >= 2)
 			{
-				sync_stage = 2;
-				last_line = 0;
+				flag_times++;
+				last_line = 1;
+				press_cnt = 0;
 				release_cnt = 0;
 			}
 		}
 		else
 		{
-			release_cnt = 0;
-		}
-		return;
-	}
-
-	if(last_line == 0)
-	{
-		if(d->count >= 1)		//压线:1路即算
-		{
-			flag_times++;
-			last_line = 1;
-			release_cnt = 0;
+			press_cnt = 0;
 		}
 	}
 	else
@@ -96,6 +67,7 @@ static void Mode_Update(const Sensor_Data *d)
 			{
 				flag_times++;
 				last_line = 0;
+				press_cnt = 0;
 				release_cnt = 0;
 			}
 		}
@@ -113,8 +85,8 @@ void Task_Init(void)
 	start_ms = HAL_GetTick();
 	flag_times = 1;
 	last_line = 0;
-	sync_stage = 0;
 	release_cnt = 0;
+	press_cnt = 0;
 	arc_done = 0;
 	last_flag = 0;
 	seg_target = 0.0f;
@@ -134,7 +106,6 @@ void Task_Task(void)
 			Control_SetYawZero();
 			Control_SetPivot(0);
 			Control_SetAngleEnable(0);
-			Mode_Sync(&act_sensor);
 			act_state = TASK_RUN;
 		}
 		Control_SetTarget(0,0);
@@ -148,10 +119,11 @@ void Task_Task(void)
 
 	Mode_Update(&act_sensor);
 
-	if(flag_times != last_flag)	//换段清弧段锁存
+	if(flag_times != last_flag)	//换段清弧段锁存与循迹历史
 	{
 		last_flag = flag_times;
 		arc_done = 0;
+		Line_Reset();
 	}
 
 	if(flag_times >= TASK_FINISH_FLAGS)

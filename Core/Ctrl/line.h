@@ -12,7 +12,7 @@
 #define LINE_CORR_MAX  20		//输出限幅±20脉冲
 
 /* ---------------- 函数 ---------------- */
-//算循迹修正:正值右转,负值左转,丢线返回0
+//算循迹修正:正值右转,负值左转,丢线保持上次修正
 int16_t Line_GetCorrection(Sensor_Data *data);
 //清PID历史与输出
 void Line_Reset(void);

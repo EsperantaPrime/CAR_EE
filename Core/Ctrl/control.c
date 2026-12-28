@@ -154,8 +154,9 @@ void Control_Task(void)
 	}
 
 	Sensor_Read(&g_sensor);
-	//两段都循迹,丢线时修正自动回0
+	//两段都循迹,直段白地修正归0(弧段丢线保持)
 	correct = Line_GetCorrection(&g_sensor);
+	if(((flag_times % 2) != 0) && g_sensor.present == 0) correct = 0;
 
 	//角度环:直段(奇)常开,弧段(偶)由angle_enable_flag按Yaw门限控制
 	if(((flag_times % 2) != 0) || angle_enable_flag == 1) offset = Angle_GetOffset();
@@ -211,11 +212,11 @@ void Control_SetTarget(int16_t left,int16_t right)
 	g_target_right = right;
 }
 
-//设目标航向角,清微分基准
+//设目标航向角,微分基准对齐新目标防切段冲击
 void Control_SetAngle(float target)
 {
 	target_angle_target = target;
-	last_bias = 0.0f;
+	last_bias = target - Control_GetYaw();
 }
 
 //弧线段角度环强制使能
@@ -264,12 +265,12 @@ void Control_SetYawZero(void)
 	last_bias = 0.0f;
 }
 
-//读相对航向角,单位度,范围(-135,225]
+//读相对航向角,单位度,范围(-90,270]
 float Control_GetYaw(void)
 {
 	float y = Imu_Yaw() - yaw_zero;
-	if(y < -135.0f) y += 360.0f;
-	if(y > 225.0f) y -= 360.0f;
+	if(y < -90.0f) y += 360.0f;
+	if(y > 270.0f) y -= 360.0f;
 	return y;
 }
 

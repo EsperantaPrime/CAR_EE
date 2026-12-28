@@ -93,7 +93,7 @@ static void Sys_ImuSetRate100Hz(void)
 	uint8_t rate[5] = {0xFF,0xAA,0x03,0x09,0x00};	//RRATE=100Hz
 	uint8_t save[5] = {0xFF,0xAA,0x00,0x00,0x00};	//SAVE
 
-	HAL_Delay(300);
+	HAL_Delay(1000);	//上电等1s待IMU稳定
 	HAL_UART_Transmit(&huart2,rate,5,100);
 	HAL_Delay(100);
 	HAL_UART_Transmit(&huart2,save,5,100);
