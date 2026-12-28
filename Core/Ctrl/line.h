@@ -5,8 +5,8 @@
 #include "sensor.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define LINE_KP        4.0f	//比例
-#define LINE_KI        10.0f	//积分
+#define LINE_KP        7.0f	//比例
+#define LINE_KI        30.0f	//积分
 #define LINE_KD        0.0f		//微分
 #define LINE_PERIOD    0.01f	//控制周期,单位s
 #define LINE_CORR_MAX  20		//输出限幅±20脉冲

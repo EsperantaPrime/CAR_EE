@@ -56,7 +56,7 @@ static void Mode_Update(const Sensor_Data *d)
 		if(d->count == 0)		//离线:全白连续2拍才算
 		{
 			release_cnt++;
-			if(release_cnt >= 2)
+			if(release_cnt >= 3)
 			{
 				flag_times++;
 				last_line = 0;
