@@ -9,7 +9,8 @@
 #define TASK_SPEED			35		//正常速度,脉冲/10ms
 #define TASK_FINISH_FLAGS	34		//4圈完成:flag到17停车
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES	8000	//直段定长,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_PRESS_MIN_ODO	2000	//压线提前的最小里程,防转完还压着弧尾线
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
 #define TASK_ANGLE_C		144.765166f	//180-A
@@ -108,17 +109,21 @@ void Task_Task(void)
 		return;
 	}
 
-	//弧段:确认压线后全白2拍出弧;直段:转到位后走定长脉冲进弧
+	//弧段:确认压线后全白2拍出弧;直段:压线提前进弧,走满定长兜底
 	if((flag_times % 2) == 0)
 	{
 		Mode_Update(&act_sensor);
 	}
-	else if(rot_done == 1 && Control_GetOdo() >= TASK_STRAIGHT_PULSES)
+	else if(rot_done == 1)
 	{
-		flag_times++;
-		last_line = 0;
-		release_cnt = 0;
-		rot_done = 0;
+		uint32_t odo = Control_GetOdo();
+		if(odo >= TASK_STRAIGHT_PULSES || (odo >= TASK_PRESS_MIN_ODO && act_sensor.count >= 1))
+		{
+			flag_times++;
+			last_line = 0;
+			release_cnt = 0;
+			rot_done = 0;
+		}
 	}
 
 	if(flag_times != last_flag)	//换段清弧段锁存与循迹历史
