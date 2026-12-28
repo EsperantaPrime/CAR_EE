@@ -9,6 +9,7 @@
 #define TASK_SPEED			35		//正常速度,脉冲/10ms
 #define TASK_FINISH_FLAGS	34		//4圈完成:flag到17停车
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
+#define TASK_STRAIGHT_PULSES	8000	//直段定长,左右平均脉冲累计(A→C实测)
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
 #define TASK_ANGLE_C		144.765166f	//180-A
@@ -38,17 +39,14 @@ static void Angle_SetOnce(float target)
 	}
 }
 
-//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
+//弧段出弧:进弧后确认压线在线上,之后全白连续2拍确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
 	if(last_line == 0)
 	{
-		if(d->count >= 1)		//压线:1路单拍即算
+		if(d->count >= 1)		//进弧后首次压线,确认已在弧线上
 		{
-			flag_times++;
 			last_line = 1;
-			rot_done = 0;
-			release_cnt = 0;
 		}
 	}
 	else
@@ -56,7 +54,7 @@ static void Mode_Update(const Sensor_Data *d)
 		if(d->count == 0)		//离线:全白连续2拍才算
 		{
 			release_cnt++;
-			if(release_cnt >= 3)
+			if(release_cnt >= 2)
 			{
 				flag_times++;
 				last_line = 0;
@@ -110,10 +108,17 @@ void Task_Task(void)
 		return;
 	}
 
-	//直段原地转向期间屏蔽边沿计数,防转体扫到弧线误计flag
-	if(!(((flag_times % 2) != 0) && rot_done == 0))
+	//弧段:确认压线后全白2拍出弧;直段:转到位后走定长脉冲进弧
+	if((flag_times % 2) == 0)
 	{
 		Mode_Update(&act_sensor);
+	}
+	else if(rot_done == 1 && Control_GetOdo() >= TASK_STRAIGHT_PULSES)
+	{
+		flag_times++;
+		last_line = 0;
+		release_cnt = 0;
+		rot_done = 0;
 	}
 
 	if(flag_times != last_flag)	//换段清弧段锁存与循迹历史
@@ -146,6 +151,7 @@ void Task_Task(void)
 				{
 					rot_done = 1;
 					Control_SetPivot(0);
+					Control_ResetOdo();
 					Line_Reset();
 					last_line = 0;			//转完从白地状态重新计数
 					release_cnt = 0;
