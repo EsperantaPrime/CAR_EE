@@ -1,0 +1,188 @@
+//控制层:任务状态机,上电自动发车,按分段流程逻辑按flag_times编排分段
+//flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
+#include "task.h"
+#include "control.h"
+#include "sensor.h"
+#include "line.h"
+
+/* ---------------- 宏定义 ---------------- */
+#define TASK_SPEED			35		//正常速度,脉冲/10ms
+#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车
+#define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
+
+#define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
+#define TASK_ANGLE_C		144.765166f	//180-A
+#define TASK_ANGLE_B		(-35.234834f)	//弧段调整角
+#define TASK_ANGLE_D		215.234834f	//180+A
+
+/* ---------------- 变量 ---------------- */
+uint16_t flag_times;		//过线次数
+static uint8_t last_line;	//上一拍压线状态
+static uint8_t release_cnt;	//弧段全白连续拍数
+static uint8_t arc_done;	//弧段角度环已到位锁存,防Yaw折返后重开
+static uint8_t rot_done;	//直段原地转已到位
+static uint16_t last_flag;	//上一拍段号,用于换段清锁存
+static Sensor_Data act_sensor;	//本拍灰度
+static TaskState_t act_state;	//当前状态
+static uint32_t start_ms;	//上电计时起点
+static float seg_target;	//当前已下发目标角
+
+/* ---------------- 内部函数 ---------------- */
+//目标角有变化才下发,避免每拍清角度微分基准
+static void Angle_SetOnce(float target)
+{
+	if(target != seg_target)
+	{
+		seg_target = target;
+		Control_SetAngle(target);
+	}
+}
+
+//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
+static void Mode_Update(const Sensor_Data *d)
+{
+	if(last_line == 0)
+	{
+		if(d->count >= 1)		//压线:1路单拍即算
+		{
+			flag_times++;
+			last_line = 1;
+			rot_done = 0;
+			release_cnt = 0;
+		}
+	}
+	else
+	{
+		if(d->count == 0)		//离线:全白连续2拍才算
+		{
+			release_cnt++;
+			if(release_cnt >= 3)
+			{
+				flag_times++;
+				last_line = 0;
+				rot_done = 0;
+				release_cnt = 0;
+			}
+		}
+		else
+		{
+			release_cnt = 0;
+		}
+	}
+}
+
+/* ---------------- 任务 ---------------- */
+void Task_Init(void)
+{
+	act_state = TASK_IDLE;
+	start_ms = HAL_GetTick();
+	flag_times = 1;
+	last_line = 0;
+	release_cnt = 0;
+	arc_done = 0;
+	rot_done = 0;
+	last_flag = 0;
+	seg_target = 0.0f;
+}
+
+//10ms周期调度
+void Task_Task(void)
+{
+	float yaw;
+
+	Sensor_Read(&act_sensor);
+
+	if(act_state == TASK_IDLE)
+	{
+		if(HAL_GetTick() - start_ms >= 1000)
+		{
+			Control_SetYawZero();
+			Control_SetPivot(0);
+			Control_SetAngleEnable(0);
+			act_state = TASK_RUN;
+		}
+		Control_SetTarget(0,0);
+		return;
+	}
+	if(act_state == TASK_DONE)
+	{
+		Control_Stop();
+		return;
+	}
+
+	//直段原地转向期间屏蔽边沿计数,防转体扫到弧线误计flag
+	if(!(((flag_times % 2) != 0) && rot_done == 0))
+	{
+		Mode_Update(&act_sensor);
+	}
+
+	if(flag_times != last_flag)	//换段清弧段锁存与循迹历史
+	{
+		last_flag = flag_times;
+		arc_done = 0;
+		Line_Reset();
+	}
+
+	if(flag_times >= TASK_FINISH_FLAGS)
+	{
+		Control_Stop();
+		act_state = TASK_DONE;
+		return;
+	}
+
+	//flag%4选目标角,弧段按Yaw门限决定角度环开关
+	switch(flag_times % 4)
+	{
+		case 1:
+		case 3:
+		{
+			float target = ((flag_times % 4) == 1) ? TASK_ANGLE_A : TASK_ANGLE_C;
+			Angle_SetOnce(target);
+			if(rot_done == 0)
+			{
+				yaw = Control_GetYaw() - target;
+				if(yaw < 0.0f) yaw = -yaw;
+				if(yaw <= TASK_ANGLE_TOL)
+				{
+					rot_done = 1;
+					Control_SetPivot(0);
+					Line_Reset();
+					last_line = 0;			//转完从白地状态重新计数
+					release_cnt = 0;
+				}
+				else
+				{
+					Control_SetPivot(1);
+				}
+			}
+			break;
+		}
+		case 2:
+			yaw = Control_GetYaw();
+			if(arc_done == 0 && yaw > TASK_ANGLE_B)
+			{
+				Angle_SetOnce(TASK_ANGLE_B);
+				Control_SetAngleEnable(1);
+			}
+			else
+			{
+				arc_done = 1;	//已到B或已锁存,本段不再开
+				Control_SetAngleEnable(0);
+			}
+			break;
+		default:	//flag%4==0
+			yaw = Control_GetYaw();
+			if(arc_done == 0 && yaw < TASK_ANGLE_D)
+			{
+				Angle_SetOnce(TASK_ANGLE_D);
+				Control_SetAngleEnable(1);
+			}
+			else
+			{
+				arc_done = 1;	//已到D或已锁存,本段不再开
+				Control_SetAngleEnable(0);
+			}
+			break;
+	}
+	Control_SetTarget(TASK_SPEED,TASK_SPEED);
+}
