@@ -8,6 +8,7 @@
 /* ---------------- 宏定义 ---------------- */
 #define TASK_SPEED			30		//正常速度,脉冲/10ms
 #define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车
+#define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
 #define TASK_ANGLE_C		144.765166f	//180-A
@@ -19,6 +20,7 @@ uint16_t flag_times;		//过线次数
 static uint8_t last_line;	//上一拍压线状态
 static uint8_t release_cnt;	//弧段全白连续拍数
 static uint8_t arc_done;	//弧段角度环已到位锁存,防Yaw折返后重开
+static uint8_t rot_done;	//直段原地转已到位
 static uint16_t last_flag;	//上一拍段号,用于换段清锁存
 static Sensor_Data act_sensor;	//本拍灰度
 static TaskState_t act_state;	//当前状态
@@ -45,6 +47,7 @@ static void Mode_Update(const Sensor_Data *d)
 		{
 			flag_times++;
 			last_line = 1;
+			rot_done = 0;
 			release_cnt = 0;
 		}
 	}
@@ -57,6 +60,7 @@ static void Mode_Update(const Sensor_Data *d)
 			{
 				flag_times++;
 				last_line = 0;
+				rot_done = 0;
 				release_cnt = 0;
 			}
 		}
@@ -76,6 +80,7 @@ void Task_Init(void)
 	last_line = 0;
 	release_cnt = 0;
 	arc_done = 0;
+	rot_done = 0;
 	last_flag = 0;
 	seg_target = 0.0f;
 }
@@ -105,7 +110,11 @@ void Task_Task(void)
 		return;
 	}
 
-	Mode_Update(&act_sensor);
+	//直段原地转向期间屏蔽边沿计数,防转体扫到弧线误计flag
+	if(!(((flag_times % 2) != 0) && rot_done == 0))
+	{
+		Mode_Update(&act_sensor);
+	}
 
 	if(flag_times != last_flag)	//换段清弧段锁存与循迹历史
 	{
@@ -125,8 +134,29 @@ void Task_Task(void)
 	switch(flag_times % 4)
 	{
 		case 1:
-			Angle_SetOnce(TASK_ANGLE_A);
+		case 3:
+		{
+			float target = ((flag_times % 4) == 1) ? TASK_ANGLE_A : TASK_ANGLE_C;
+			Angle_SetOnce(target);
+			if(rot_done == 0)
+			{
+				yaw = Control_GetYaw() - target;
+				if(yaw < 0.0f) yaw = -yaw;
+				if(yaw <= TASK_ANGLE_TOL)
+				{
+					rot_done = 1;
+					Control_SetPivot(0);
+					Line_Reset();
+					last_line = 0;			//转完从白地状态重新计数
+					release_cnt = 0;
+				}
+				else
+				{
+					Control_SetPivot(1);
+				}
+			}
 			break;
+		}
 		case 2:
 			yaw = Control_GetYaw();
 			if(arc_done == 0 && yaw > TASK_ANGLE_B)
@@ -139,9 +169,6 @@ void Task_Task(void)
 				arc_done = 1;	//已到B或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
-			break;
-		case 3:
-			Angle_SetOnce(TASK_ANGLE_C);
 			break;
 		default:	//flag%4==0
 			yaw = Control_GetYaw();

@@ -15,6 +15,7 @@
 
 /* ---------------- 宏定义 ---------------- */
 #define ANGLE_LIMIT		10		//角度环输出限幅,单位脉冲/10ms
+#define PIVOT_SPEED		20		//原地转单轮目标速度,脉冲/10ms
 #define ANG_KP			(-1.0f)	//角度环比例
 #define ANG_KD			(-20.0f)//角度环微分
 
@@ -169,9 +170,17 @@ void Control_Task(void)
 	}
 	else
 	{
-		//原地转:一侧前进,另一侧负目标被下限0钳停
-		target_left  = -offset;
-		target_right =  offset;
+		//原地转:向目标角方向单轮前进,另一轮停(不反转)
+		if(target_angle_target > Control_GetYaw())
+		{
+			target_left  = PIVOT_SPEED;
+			target_right = 0;
+		}
+		else
+		{
+			target_left  = 0;
+			target_right = PIVOT_SPEED;
+		}
 	}
 	g_dbg_offset = offset;
 	g_dbg_correct = correct;
