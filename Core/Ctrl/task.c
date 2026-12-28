@@ -18,7 +18,6 @@
 uint16_t flag_times;		//过线次数
 static uint8_t last_line;	//上一拍压线状态
 static uint8_t release_cnt;	//弧段全白连续拍数
-static uint8_t press_cnt;	//弧段压线连续拍数
 static uint8_t arc_done;	//弧段角度环已到位锁存,防Yaw折返后重开
 static uint16_t last_flag;	//上一拍段号,用于换段清锁存
 static Sensor_Data act_sensor;	//本拍灰度
@@ -37,25 +36,16 @@ static void Angle_SetOnce(float target)
 	}
 }
 
-//段切换:压线(>=1路)连续2拍确认进弧,离线(全白连续2拍)确认出弧
+//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
 	if(last_line == 0)
 	{
-		if(d->count >= 1)		//压线:1路即算,连续2拍防白地单拍误检
+		if(d->count >= 1)		//压线:1路单拍即算
 		{
-			press_cnt++;
-			if(press_cnt >= 2)
-			{
-				flag_times++;
-				last_line = 1;
-				press_cnt = 0;
-				release_cnt = 0;
-			}
-		}
-		else
-		{
-			press_cnt = 0;
+			flag_times++;
+			last_line = 1;
+			release_cnt = 0;
 		}
 	}
 	else
@@ -67,7 +57,6 @@ static void Mode_Update(const Sensor_Data *d)
 			{
 				flag_times++;
 				last_line = 0;
-				press_cnt = 0;
 				release_cnt = 0;
 			}
 		}
@@ -86,7 +75,6 @@ void Task_Init(void)
 	flag_times = 1;
 	last_line = 0;
 	release_cnt = 0;
-	press_cnt = 0;
 	arc_done = 0;
 	last_flag = 0;
 	seg_target = 0.0f;
