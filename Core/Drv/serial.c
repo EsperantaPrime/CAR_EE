@@ -3,52 +3,52 @@
 #include "usart.h"
 #include "serial.h"
 
-static char Serial_RxPacket[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];	//接收队列
-static volatile uint8_t Serial_RxCount = 0;						//已完成行数
+static char serial_receive_lines[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];	//接收队列
+static volatile uint8_t serial_receive_count = 0;						//已完成行数
 
-static uint8_t s_rx_byte;	//单字节接收缓冲
-static uint8_t s_rx_state;	//0=正常接收,1=丢弃本行
-static uint8_t s_rx_line;	//写行指针
-static uint8_t s_rx_row;	//写列指针
+static uint8_t receive_byte;	//单字节接收缓冲
+static uint8_t receive_state;	//0=正常接收,1=丢弃本行
+static uint8_t receive_line_index;	//写行指针
+static uint8_t receive_column_index;	//写列指针
 
 //重装单字节中断接收
 static void Serial_StartRx(void)
 {
-	HAL_UART_Receive_IT(&huart1,&s_rx_byte,1);
+	HAL_UART_Receive_IT(&huart1,&receive_byte,1);
 }
 
 //收一个字节,行尾\n结束,超长丢弃
-static void Serial_RxByte(uint8_t d)
+static void Serial_RxByte(uint8_t incoming_byte)
 {
-	if(d=='\r') return;
+	if(incoming_byte=='\r') return;
 
-	if(d=='\n')
+	if(incoming_byte=='\n')
 	{
-		if(s_rx_state==SERIAL_RX_OK && Serial_RxCount<SERIAL_LINE_LENGTH)
+		if(receive_state==SERIAL_RECEIVE_OK && serial_receive_count<SERIAL_LINE_LENGTH)
 		{
-			Serial_RxPacket[s_rx_line][s_rx_row]='\0';
-			Serial_RxCount++;
-			s_rx_line=(s_rx_line+1)%SERIAL_LINE_LENGTH;
+			serial_receive_lines[receive_line_index][receive_column_index]='\0';
+			serial_receive_count++;
+			receive_line_index=(receive_line_index+1)%SERIAL_LINE_LENGTH;
 		}
-		s_rx_state=(Serial_RxCount<SERIAL_LINE_LENGTH)?SERIAL_RX_OK:SERIAL_RX_DROP;
-		s_rx_row=0;
+		receive_state=(serial_receive_count<SERIAL_LINE_LENGTH)?SERIAL_RECEIVE_OK:SERIAL_RECEIVE_DROP;
+		receive_column_index=0;
 		return;
 	}
 
-	if(s_rx_state==SERIAL_RX_DROP || Serial_RxCount>=SERIAL_LINE_LENGTH)
+	if(receive_state==SERIAL_RECEIVE_DROP || serial_receive_count>=SERIAL_LINE_LENGTH)
 	{
-		s_rx_state=SERIAL_RX_DROP;
+		receive_state=SERIAL_RECEIVE_DROP;
 		return;
 	}
 
-	if(s_rx_row<SERIAL_ROW_LENGTH-1)
+	if(receive_column_index<SERIAL_ROW_LENGTH-1)
 	{
-		Serial_RxPacket[s_rx_line][s_rx_row++]=(char)d;
+		serial_receive_lines[receive_line_index][receive_column_index++]=(char)incoming_byte;
 	}
 	else
 	{
-		s_rx_state=SERIAL_RX_DROP;
-		s_rx_row=0;
+		receive_state=SERIAL_RECEIVE_DROP;
+		receive_column_index=0;
 	}
 }
 
@@ -61,35 +61,35 @@ void Serial_Init(void)
 }
 
 //发1字节
-static void Serial_SendByte(uint8_t Byte)
+static void Serial_SendByte(uint8_t byte_value)
 {
-	HAL_UART_Transmit(&huart1,&Byte,1,0xFFFF);
+	HAL_UART_Transmit(&huart1,&byte_value,1,0xFFFF);
 }
 
 //发字符串
-void Serial_SendString(char *String)
+void Serial_SendString(char *text)
 {
-	uint16_t i;
-	for(i=0;String[i]!='\0';i++) Serial_SendByte((uint8_t)String[i]);
+	uint16_t index;
+	for(index=0;text[index]!='\0';index++) Serial_SendByte((uint8_t)text[index]);
 }
 
-//取一行到buf,buf至少SERIAL_ROW_LENGTH字节
-uint8_t Serial_GetPacket(char *buf)
+//取一行到line_buffer,line_buffer至少SERIAL_ROW_LENGTH字节
+uint8_t Serial_GetPacket(char *line_buffer)
 {
-	static uint8_t rx_read;
-	uint8_t i=0;
+	static uint8_t read_line_index;
+	uint8_t index=0;
 
-	if(Serial_RxCount==0) return 0;
+	if(serial_receive_count==0) return 0;
 
 	__disable_irq();
-	while(Serial_RxPacket[rx_read][i]!='\0' && i<SERIAL_ROW_LENGTH-1)
+	while(serial_receive_lines[read_line_index][index]!='\0' && index<SERIAL_ROW_LENGTH-1)
 	{
-		buf[i]=Serial_RxPacket[rx_read][i];
-		i++;
+		line_buffer[index]=serial_receive_lines[read_line_index][index];
+		index++;
 	}
-	buf[i]='\0';
-	rx_read=(rx_read+1)%SERIAL_LINE_LENGTH;
-	Serial_RxCount--;
+	line_buffer[index]='\0';
+	read_line_index=(read_line_index+1)%SERIAL_LINE_LENGTH;
+	serial_receive_count--;
 	__enable_irq();
 	return 1;
 }
@@ -97,14 +97,14 @@ uint8_t Serial_GetPacket(char *buf)
 //接收完成:收字节并重装中断
 void Serial_OnRxByte(void)
 {
-	Serial_RxByte(s_rx_byte);
+	Serial_RxByte(receive_byte);
 	Serial_StartRx();
 }
 
 //接收错误:丢本行重新同步
 void Serial_OnError(void)
 {
-	s_rx_state = SERIAL_RX_DROP;
-	s_rx_row = 0;
+	receive_state = SERIAL_RECEIVE_DROP;
+	receive_column_index = 0;
 	if(huart1.RxState==HAL_UART_STATE_READY) Serial_StartRx();
 }

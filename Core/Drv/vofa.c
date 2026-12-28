@@ -3,48 +3,48 @@
 #include "serial.h"
 
 //无符号整数转字符串
-static char *VOFA_PutUint(char *p,uint32_t v)
+static char *VOFA_PutUint(char *write_pointer,uint32_t number_value)
 {
-	char tmp[10];
-	uint8_t i=0;
+	char digit_buffer[10];
+	uint8_t index=0;
 	do
 	{
-		tmp[i++]=(char)('0'+v%10);
-		v/=10;
-	}while(v);
-	while(i>0) *p++=tmp[--i];
-	return p;
+		digit_buffer[index++]=(char)('0'+number_value%10);
+		number_value/=10;
+	}while(number_value);
+	while(index>0) *write_pointer++=digit_buffer[--index];
+	return write_pointer;
 }
 
 //浮点数保留2位小数
-static char *VOFA_PutFloat2(char *p,float v)
+static char *VOFA_PutFloat2(char *write_pointer,float number_value)
 {
-	int32_t x;
-	if(v<0.0f){ *p++='-'; v=-v; }
-	if(v>20000.0f) v=20000.0f;
-	x=(int32_t)(v*100.0f+0.5f);
-	p=VOFA_PutUint(p,(uint32_t)(x/100));
-	*p++='.';
-	*p++=(char)('0'+(x%100)/10);
-	*p++=(char)('0'+x%10);
-	return p;
+	int32_t scaled_value;
+	if(number_value<0.0f){ *write_pointer++='-'; number_value=-number_value; }
+	if(number_value>20000.0f) number_value=20000.0f;
+	scaled_value=(int32_t)(number_value*100.0f+0.5f);
+	write_pointer=VOFA_PutUint(write_pointer,(uint32_t)(scaled_value/100));
+	*write_pointer++='.';
+	*write_pointer++=(char)('0'+(scaled_value%100)/10);
+	*write_pointer++=(char)('0'+scaled_value%10);
+	return write_pointer;
 }
 
 //发送8通道浮点,逗号分隔,换行结尾
-void VOFA_Send(float c1,float c2,float c3,float c4,float c5,float c6,float c7,float c8)
+void VOFA_Send(float channel_1,float channel_2,float channel_3,float channel_4,float channel_5,float channel_6,float channel_7,float channel_8)
 {
-	float c[8];
-	char buf[96];
-	char *p=buf;
-	uint8_t i;
+	float channel_values[8];
+	char text_buffer[96];
+	char *write_pointer=text_buffer;
+	uint8_t index;
 
-	c[0]=c1;c[1]=c2;c[2]=c3;c[3]=c4;
-	c[4]=c5;c[5]=c6;c[6]=c7;c[7]=c8;
-	for(i=0;i<8;i++)
+	channel_values[0]=channel_1;channel_values[1]=channel_2;channel_values[2]=channel_3;channel_values[3]=channel_4;
+	channel_values[4]=channel_5;channel_values[5]=channel_6;channel_values[6]=channel_7;channel_values[7]=channel_8;
+	for(index=0;index<8;index++)
 	{
-		p=VOFA_PutFloat2(p,c[i]);
-		*p++=(i==7)?'\n':',';
+		write_pointer=VOFA_PutFloat2(write_pointer,channel_values[index]);
+		*write_pointer++=(index==7)?'\n':',';
 	}
-	*p='\0';
-	Serial_SendString(buf);
+	*write_pointer='\0';
+	Serial_SendString(text_buffer);
 }

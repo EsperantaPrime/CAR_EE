@@ -3,14 +3,14 @@
 
 typedef struct
 {
-	uint8_t state;		//空闲电平
-	uint8_t last_state;	//上次采样电平
-	uint8_t count;		//消抖计数
-	uint8_t proc_flag;	//已触发标志
+	uint8_t pin_state;		//空闲电平
+	uint8_t last_pin_state;	//上次采样电平
+	uint8_t debounce_count;		//消抖计数
+	uint8_t trigger_flag;	//已触发标志
 } Key_t;
 
-static Key_t g_key1;	//PB11
-static Key_t g_key2;	//PC13
+static Key_t g_key_pb11;	//PB11
+static Key_t g_key_pc13;	//PC13
 
 //读引脚电平
 static uint8_t Key_ReadState(GPIO_TypeDef *port,uint16_t pin)
@@ -22,57 +22,57 @@ static uint8_t Key_ReadState(GPIO_TypeDef *port,uint16_t pin)
 void Key_Init(void)
 {
 	HAL_Delay(50);
-	g_key1.state = Key_ReadState(GPIOB,GPIO_PIN_11);
-	g_key1.last_state = g_key1.state;
-	g_key1.count = 0;
-	g_key1.proc_flag = 0;
+	g_key_pb11.pin_state = Key_ReadState(GPIOB,GPIO_PIN_11);
+	g_key_pb11.last_pin_state = g_key_pb11.pin_state;
+	g_key_pb11.debounce_count = 0;
+	g_key_pb11.trigger_flag = 0;
 
-	g_key2.state = Key_ReadState(GPIOC,GPIO_PIN_13);
-	g_key2.last_state = g_key2.state;
-	g_key2.count = 0;
-	g_key2.proc_flag = 0;
+	g_key_pc13.pin_state = Key_ReadState(GPIOC,GPIO_PIN_13);
+	g_key_pc13.last_pin_state = g_key_pc13.pin_state;
+	g_key_pc13.debounce_count = 0;
+	g_key_pc13.trigger_flag = 0;
 }
 
 //单键扫描:消抖后新按下返回1
-static uint8_t Key_ScanOneKey(Key_t *key,GPIO_TypeDef *port,uint16_t pin)
+static uint8_t Key_ScanOneKey(Key_t *key_data,GPIO_TypeDef *port,uint16_t pin)
 {
-	uint8_t act_state = Key_ReadState(port,pin);
-	uint8_t ret = 0;
+	uint8_t current_state = Key_ReadState(port,pin);
+	uint8_t result = 0;
 
-	if(act_state == key->last_state)
+	if(current_state == key_data->last_pin_state)
 	{
-		if(key->count < KEY_TIMES)
+		if(key_data->debounce_count < KEY_DEBOUNCE_COUNT)
 		{
-			key->count++;
+			key_data->debounce_count++;
 		}
 	}
 	else
 	{
-		key->count = 0;
-		key->last_state = act_state;
+		key_data->debounce_count = 0;
+		key_data->last_pin_state = current_state;
 	}
 
-	if(act_state != key->state && key->count >= KEY_TIMES)
+	if(current_state != key_data->pin_state && key_data->debounce_count >= KEY_DEBOUNCE_COUNT)
 	{
-		if(key->proc_flag == 0)
+		if(key_data->trigger_flag == 0)
 		{
-			key->proc_flag = 1;
-			ret = 1;
+			key_data->trigger_flag = 1;
+			result = 1;
 		}
 	}
 	else
 	{
-		key->proc_flag = 0;
+		key_data->trigger_flag = 0;
 	}
-	return ret;
+	return result;
 }
 
 //扫描两个按键
 uint8_t Key_Scan(void)
 {
-	uint8_t ret = 0;
+	uint8_t result = 0;
 
-	if(Key_ScanOneKey(&g_key1,GPIOB,GPIO_PIN_11)) ret |= KEY_PB11;
-	if(Key_ScanOneKey(&g_key2,GPIOC,GPIO_PIN_13)) ret |= KEY_PC13;
-	return ret;
+	if(Key_ScanOneKey(&g_key_pb11,GPIOB,GPIO_PIN_11)) result |= KEY_PB11;
+	if(Key_ScanOneKey(&g_key_pc13,GPIOC,GPIO_PIN_13)) result |= KEY_PC13;
+	return result;
 }

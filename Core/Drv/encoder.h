@@ -7,4 +7,4 @@
 void Encoder_Init(void);
 
 //读取并清零指定路脉冲数
-int16_t Encoder_ReadClear(Motor_Channel ch);
+int16_t Encoder_ReadClear(Motor_Channel channel);

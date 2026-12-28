@@ -1,4 +1,4 @@
-//控制层:任务状态机,上电自动发车,按分段流程逻辑按flag_times编排分段
+//控制层:任务状态机,上电自动发车,按分段流程按flag_times编排分段
 //flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
 #include "task.h"
 #include "control.h"
@@ -6,8 +6,8 @@
 #include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			35		//正常速度,脉冲/10ms
-#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车
+#define TASK_SPEED			35		//正常速度,脉冲/10ms(恒定30)
+#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车(对齐分段表)
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
@@ -38,12 +38,12 @@ static void Angle_SetOnce(float target)
 	}
 }
 
-//段切换:压线(>=1路)单拍确认进弧,离线(全白连续2拍)确认出弧
+//段切换:压线(>=1路,)单拍确认进弧,离线(全白连续2拍)确认出弧
 static void Mode_Update(const Sensor_Data *d)
 {
 	if(last_line == 0)
 	{
-		if(d->count >= 1)		//压线:1路单拍即算
+		if(d->count >= 1)		//压线:1路单拍即算()
 		{
 			flag_times++;
 			last_line = 1;
@@ -130,7 +130,7 @@ void Task_Task(void)
 		return;
 	}
 
-	//flag%4选目标角,弧段按Yaw门限决定角度环开关
+	//分段表:flag%4选目标角,弧段按Yaw门限决定角度环开关
 	switch(flag_times % 4)
 	{
 		case 1:

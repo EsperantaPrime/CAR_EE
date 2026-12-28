@@ -1,4 +1,4 @@
-//控制层:任务状态机,上电自动发车,按分段流程逻辑按flag_times编排分段
+//控制层:任务状态机,上电自动发车,按分段流程按flag_times编排分段
 //flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
 #include "task.h"
 #include "control.h"
@@ -6,8 +6,8 @@
 #include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			30		//正常速度,脉冲/10ms
-#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车
+#define TASK_SPEED			30		//正常速度,脉冲/10ms(恒定30)
+#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车(对齐分段表)
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
 #define TASK_ANGLE_C		144.765166f	//180-A
@@ -133,7 +133,7 @@ void Task_Task(void)
 		return;
 	}
 
-	//flag%4选目标角,弧段按Yaw门限决定角度环开关
+	//分段表:flag%4选目标角,弧段按Yaw门限决定角度环开关
 	switch(flag_times % 4)
 	{
 		case 1:

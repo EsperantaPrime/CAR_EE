@@ -12,12 +12,12 @@
 /* ---------------- 类型 ---------------- */
 typedef struct
 {
-	float angle_kp,angle_kd;		//角度环PD
-	float vel_kp,vel_ki,vel_kd;		//速度环PID
+	float angle_proportional_gain,angle_derivative_gain;		//角度环PD
+	float velocity_proportional_gain,velocity_integral_gain,velocity_derivative_gain;		//速度环PID
 } Param_t;
 
 /* ---------------- 外部变量 ---------------- */
-extern Param_t g_param;
+extern Param_t g_parameters;
 
 /* ---------------- 函数 ---------------- */
 void Param_Load(void);								//上电从EEPROM加载参数

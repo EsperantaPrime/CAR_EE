@@ -12,4 +12,4 @@ typedef enum
 
 /* ---------------- 函数 ---------------- */
 //设两路电机:正值正转,负值反转,0刹车
-void Motor_SetPWM(int16_t pwma,int16_t pwmb);
+void Motor_SetPWM(int16_t left_pulse_width,int16_t right_pulse_width);

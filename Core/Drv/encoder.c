@@ -10,19 +10,19 @@ void Encoder_Init(void)
 }
 
 //读取并清零指定路脉冲数
-int16_t Encoder_ReadClear(Motor_Channel ch)
+int16_t Encoder_ReadClear(Motor_Channel channel)
 {
-	int16_t cnt;
+	int16_t pulse_count;
 
-	if(ch == left)
+	if(channel == left)
 	{
-		cnt = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+		pulse_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
 		__HAL_TIM_SET_COUNTER(&htim2,0);
 	}
 	else
 	{
-		cnt = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+		pulse_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
 		__HAL_TIM_SET_COUNTER(&htim3,0);
 	}
-	return (int16_t)(-cnt);		//取反,使前进与正PWM同号
+	return (int16_t)(-pulse_count);		//取反,使前进与正PWM同号
 }

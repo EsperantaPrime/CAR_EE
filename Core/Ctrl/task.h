@@ -5,7 +5,7 @@
 #include "main.h"
 
 /* ---------------- 外部变量 ---------------- */
-extern uint16_t flag_times;		//过线次数,全局只读
+extern uint16_t crossing_count;		//过线次数,全局只读
 
 /* ---------------- 类型 ---------------- */
 typedef enum

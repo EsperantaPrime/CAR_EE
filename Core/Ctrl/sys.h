@@ -8,21 +8,21 @@
 /* ---------------- 状态机 ---------------- */
 typedef enum
 {
-	SYS_STA_INIT = 0,		//初始化
-	SYS_STA_RUN				//运行
-} SYS_FLAG_STA_E;
+	SYS_STATE_INITIAL = 0,		//初始化
+	SYS_STATE_RUNNING				//运行
+} SYS_STATE_E;
 
-extern SYS_FLAG_STA_E g_eSysFlagManage;	//当前系统状态
+extern SYS_STATE_E g_system_state;	//当前系统状态
 
 /* ---------------- 类型 ---------------- */
 typedef struct
 {
-	uint8_t  SysStaID;			//所属状态
-	uint32_t Run;				//1=可执行
-	uint32_t TimCount;			//计时器当前值
-	uint32_t TimRload;			//计时器重载值
-	void (*pTaskFunc)(void);	//任务函数
-} TaskComps_T;
+	uint8_t  state_id;			//所属状态
+	uint32_t ready_flag;				//1=可执行
+	uint32_t time_count;			//计时器当前值
+	uint32_t time_reload;			//计时器重载值
+	void (*task_function)(void);	//任务函数
+} TaskComponent_T;
 
 /* ---------------- 函数 ---------------- */
 void SysInit(void);				//系统初始化
