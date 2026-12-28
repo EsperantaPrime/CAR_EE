@@ -13,7 +13,6 @@ SYS_FLAG_STA_E g_eSysFlagManage;	//当前系统状态
 
 /* ---------------- 任务 ---------------- */
 static uint8_t s_uart_show[2][17] = {"waiting...",""};
-static uint8_t s_paused = 0;		//1=已切离子菜单并停车
 
 //10ms:串口命令解析+串口页数据
 static void SysTask_Uart(void)
@@ -43,25 +42,10 @@ static void SysTask_Disp(void)
 	Menu_DispTask();
 }
 
-//10ms:主菜单页跑任务与控制,子菜单立即停车
+//10ms:定标版不跑任务,只保持控制环待机累计编码器
 static void SysTask_Run(void)
 {
-	if(Menu_GetPage() == MENU_PAGE_MAIN)
-	{
-		if(s_paused) s_paused = 0;
-		Task_Task();
-		Control_SetRun(1);
-	}
-	else
-	{
-		if(s_paused == 0)
-		{
-			s_paused = 1;
-			Control_SetRun(0);
-			Control_Stop();
-		}
-		Control_FlushEncoder();
-	}
+	Control_SetRun(1);
 }
 
 //50ms:VOFA 8通道遥测

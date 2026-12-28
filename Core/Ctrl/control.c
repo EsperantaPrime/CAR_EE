@@ -47,6 +47,8 @@ static int16_t g_actual_left = 0;	//左轮实测速度,脉冲/10ms
 static int16_t g_actual_right = 0;	//右轮实测速度,脉冲/10ms
 static int16_t g_dbg_offset = 0;	//角度环差速,调试用
 static int16_t g_dbg_correct = 0;	//循迹修正,调试用
+static int32_t g_cal_left = 0;		//定标累计左轮脉冲
+static int32_t g_cal_right = 0;		//定标累计右轮脉冲
 
 static uint8_t s_yaw_valid = 0;		//1=已有有效Yaw
 static float s_yaw_last = 0.0f;		//上次有效Yaw
@@ -145,6 +147,8 @@ void Control_Task(void)
 	{
 		g_actual_left  = Encoder_ReadClear(left);
 		g_actual_right = Encoder_ReadClear(right);
+		g_cal_left  += g_actual_left;		//定标版:待机时累计推车脉冲
+		g_cal_right += g_actual_right;
 		PID_Init(&g_pid_left, g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 		PID_Init(&g_pid_right,g_param.vel_kp,g_param.vel_ki,g_param.vel_kd,0.0f,999.0f);
 		Line_Reset();
@@ -391,4 +395,14 @@ int16_t Control_GetOffset(void)
 int16_t Control_GetCorrect(void)
 {
 	return g_dbg_correct;
+}
+
+int32_t Control_GetCalLeft(void)
+{
+	return g_cal_left;
+}
+
+int32_t Control_GetCalRight(void)
+{
+	return g_cal_right;
 }

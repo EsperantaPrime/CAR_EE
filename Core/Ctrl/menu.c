@@ -147,58 +147,35 @@ static void Menu_DrawUart(void)
 	OLED_RefreshRAM();
 }
 
-//灰度页:11位状态+P/C+F/O/C
+//定标页:显示推车累计的左右编码器脉冲
 static void Menu_DrawGray(void)
 {
-	uint8_t buf[24],i,n;
-	uint8_t tmp[6];
-	int16_t v;
-	uint16_t fl;
-	uint8_t cnt;
+	uint8_t buf[24],n,i;
+	uint8_t tmp[12];
+	int32_t v;
 
 	OLED_ClearRAM();
-	OLED_ShowChinese(0,0,(uint8_t *)"灰度数据");
-	for(i=0;i<SENSOR_COUNT;i++)
-		buf[i] = (g_sensor.mask & (1u<<i)) ? '1' : '0';
-	buf[SENSOR_COUNT] = '\0';
+	OLED_ShowStr(0,0,(uint8_t *)"DIST CAL",2);
+
+	v = Control_GetCalLeft();
+	n = 0;
+	buf[n++] = 'L'; buf[n++] = ':';
+	if(v < 0){ buf[n++] = '-'; v = -v; }
+	i = 0;
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 10);
+	while(i > 0) buf[n++] = tmp[--i];
+	buf[n] = '\0';
 	OLED_ShowStr(0,16,buf,2);
 
-	//P:position(负左正右) C:压线路数
+	v = Control_GetCalRight();
 	n = 0;
-	buf[n++] = 'P'; buf[n++] = ':';
-	v = g_sensor.position;
-	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
+	buf[n++] = 'R'; buf[n++] = ':';
+	if(v < 0){ buf[n++] = '-'; v = -v; }
 	i = 0;
-	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
-	while(i > 0) buf[n++] = tmp[--i];
-	buf[n++] = ' '; buf[n++] = 'C'; buf[n++] = ':';
-	cnt = g_sensor.count;
-	if(cnt >= 10){ buf[n++] = (uint8_t)('0' + cnt/10); cnt %= 10; }
-	buf[n++] = (uint8_t)('0' + cnt);
-	buf[n] = '\0';
-	OLED_ShowStr(0,32,buf,1);
-
-	//F:过线计数 O:角度环差速 C:循迹修正
-	fl = flag_times;
-	n = 0;
-	buf[n++] = 'F'; buf[n++] = ':';
-	i = 0;
-	do { tmp[i++] = (uint8_t)('0' + fl%10); fl /= 10; }while(fl && i < 6);
-	while(i > 0) buf[n++] = tmp[--i];
-	buf[n++] = ' '; buf[n++] = 'O'; buf[n++] = ':';
-	v = Control_GetOffset();
-	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
-	i = 0;
-	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
-	while(i > 0) buf[n++] = tmp[--i];
-	buf[n++] = ' '; buf[n++] = 'C'; buf[n++] = ':';
-	v = Control_GetCorrect();
-	if(v < 0){ buf[n++] = '-'; v = (int16_t)(-v); }
-	i = 0;
-	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 6);
+	do { tmp[i++] = (uint8_t)('0' + v%10); v /= 10; }while(v && i < 10);
 	while(i > 0) buf[n++] = tmp[--i];
 	buf[n] = '\0';
-	OLED_ShowStr(0,40,buf,1);
+	OLED_ShowStr(0,32,buf,2);
 
 	OLED_ShowChinese(0,48,g_sensor_menu[0]);
 	OLED_RefreshRAM();

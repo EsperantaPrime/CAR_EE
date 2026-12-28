@@ -45,5 +45,7 @@ int16_t Control_GetActualLeft(void);				//读左轮实测速度
 int16_t Control_GetActualRight(void);				//读右轮实测速度
 int16_t Control_GetOffset(void);					//读角度环差速
 int16_t Control_GetCorrect(void);					//读循迹修正
+int32_t Control_GetCalLeft(void);					//读定标累计左轮脉冲
+int32_t Control_GetCalRight(void);					//读定标累计右轮脉冲
 
 #endif
