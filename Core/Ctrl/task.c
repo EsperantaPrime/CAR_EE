@@ -6,11 +6,11 @@
 #include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			44		//正常速度,脉冲/10ms(原35,整体提速约25%)
+#define TASK_SPEED			45		//正常速度,脉冲/10ms(原35,整体提速约25%)
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MIN_ODO	2000	//压线提前的最小里程,防转完还压着弧尾线
-#define TASK_STRAIGHT_END_SPEED	19	//直段末端降到的速度,脉冲/10ms(原15,同步提速)
+#define TASK_STRAIGHT_END_SPEED	12	//直段末端降到的速度,脉冲/10ms(原15,同步提速)
 
 #define TASK_ANGLE_A		38.659808f	//直段目标角 atan(80/100),按R=40标准
 #define TASK_ANGLE_C		141.340192f	//180-A
@@ -55,7 +55,7 @@ static void Mode_Update(const Sensor_Data *d)
 		if(d->count == 0)		//离线:全白连续2拍才算
 		{
 			release_cnt++;
-			if(release_cnt >= 3)
+			if(release_cnt >= 1)
 			{
 				flag_times++;
 				last_line = 0;
