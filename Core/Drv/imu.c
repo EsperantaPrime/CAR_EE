@@ -3,7 +3,7 @@
 #include "usart.h"
 
 #define YAW_GAIN_POS	1.01408f	//正向标度补偿 360/355
-#define YAW_GAIN_NEG	1.00559f	//负向标度补偿 360/358
+#define YAW_GAIN_NEG	1.00200f	//负向标度补偿(360/358下调,修BD段多圈后往圆内偏)
 #define YAW_NOISE_DEG	0.1f		//小于该增量视为噪声,不补偿
 
 static float s_yaw = 0.0f;	//补偿后航向角,度,-180~180
