@@ -1,33 +1,33 @@
-//控制层:任务状态机,上电自动发车,按分段流程按crossing_count编排分段
-//flag奇=直段(角度环常开,目标A/C);flag偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
+//控制层:任务状态机,上电自动发车,按crossing_count编排分段
+//crossing_count奇=直段(角度环常开,目标A/C);偶=弧段(按Yaw门限开角度环,到位后本段锁死);全程循迹
 #include "task.h"
 #include "control.h"
 #include "sensor.h"
 #include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			45		//正常速度,脉冲/10ms(原35,整体提速约25%)
-#define TASK_ANGLE_TOLERANCE		2.0f	//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
-#define TASK_PRESS_MINIMUM_ODOMETER	2000	//压线提前的最小里程,防转完还压着弧尾线
-#define TASK_STRAIGHT_END_SPEED	12	//直段末端降到的速度,脉冲/10ms(原15,同步提速)
+#define TASK_SPEED						45				//正常速度,脉冲/10ms
+#define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
+#define TASK_STRAIGHT_PULSES			8000			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
+#define TASK_STRAIGHT_END_SPEED			12				//直段末端速度,脉冲/10ms
 
-#define TASK_ANGLE_POINT_A		38.659808f	//直段目标角 atan(80/100),按R=40标准
-#define TASK_ANGLE_POINT_C		141.340192f	//180-A
-#define TASK_ANGLE_POINT_B		(-38.659808f)	//弧段调整角
-#define TASK_ANGLE_POINT_D		218.659808f	//180+A
+#define TASK_ANGLE_POINT_A				38.659808f		//直段目标角 atan(80/100),按R=40标准
+#define TASK_ANGLE_POINT_C				141.340192f		//180-A
+#define TASK_ANGLE_POINT_B				(-38.659808f)	//弧段调整角
+#define TASK_ANGLE_POINT_D				218.659808f		//180+A
 
 /* ---------------- 变量 ---------------- */
-uint16_t crossing_count;		//过线次数
-static uint8_t previous_line_state;	//上一拍压线状态
-static uint8_t release_count;	//弧段全白连续拍数
-static uint8_t arc_completed;	//弧段角度环已到位锁存,防Yaw折返后重开
-static uint8_t rotation_completed;	//直段原地转已到位
-static uint16_t previous_flag;	//上一拍段号,用于换段清锁存
-static Sensor_Data active_sensor;	//本拍灰度
-static TaskState_t active_state;	//当前状态
-static uint32_t start_time_milliseconds;	//上电计时起点
-static float segment_target_angle;	//当前已下发目标角
+uint16_t crossing_count;								//过线次数
+static uint8_t previous_line_state;						//上一拍压线状态
+static uint8_t release_count;							//弧段全白连续拍数
+static uint8_t arc_completed;							//弧段角度环已到位锁存,防Yaw折返后重开
+static uint8_t rotation_completed;						//直段原地转已到位
+static uint16_t previous_flag;							//上一拍段号,用于换段清锁存
+static Sensor_Data active_sensor;						//本拍灰度
+static TaskState_t active_state;						//当前状态
+static uint32_t start_time_milliseconds;				//上电计时起点
+static float segment_target_angle;						//当前已下发目标角
 
 /* ---------------- 内部函数 ---------------- */
 //目标角有变化才下发,避免每拍清角度微分基准
@@ -134,8 +134,8 @@ void Task_Task(void)
 		Line_Reset();
 	}
 
-	//分段表:flag%4选目标角,弧段按Yaw门限决定角度环开关
-	switch(crossing_count % 4)
+	//分段表:crossing_count%4选目标角,弧段按Yaw门限决定角度环开关
+		switch(crossing_count % 4)
 	{
 		case 1:
 		case 3:
@@ -175,7 +175,7 @@ void Task_Task(void)
 				Control_SetAngleEnable(0);
 			}
 			break;
-		default:	//flag%4==0
+		default:	//crossing_count%4==0
 			current_yaw = Control_GetYaw();
 			if(arc_completed == 0 && current_yaw < TASK_ANGLE_POINT_D)
 			{
@@ -190,7 +190,7 @@ void Task_Task(void)
 			break;
 	}
 	//直段转到位后:按已走里程占定长的比例把速度从 TASK_SPEED 线性降到 END
-	if(((crossing_count % 2) != 0) && rotation_completed == 1)
+		if(((crossing_count % 2) != 0) && rotation_completed == 1)
 	{
 		uint32_t odometer_value = Control_GetOdo();
 		if(odometer_value > TASK_STRAIGHT_PULSES) odometer_value = TASK_STRAIGHT_PULSES;

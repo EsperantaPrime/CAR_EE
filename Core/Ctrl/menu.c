@@ -7,13 +7,13 @@
 #include "control.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define MENU_ROW_HEIGHT		16		//选项行高
-#define MENU_MAIN_COUNT	4		//主菜单选项数,不含标题
-#define MENU_SET_COUNT	3		//系统设置项数
-#define MENU_LANGUAGE_COUNT	3		//语言选项数
+#define MENU_ROW_HEIGHT				16		//选项行高
+#define MENU_MAIN_COUNT				4		//主菜单选项数,不含标题
+#define MENU_SET_COUNT				3		//系统设置项数
+#define MENU_LANGUAGE_COUNT			3		//语言选项数
 #define MENU_LIVE_REFRESH_INTERVAL	200		//实时页面刷新间隔,ms
-#define MENU_TITLE_HEIGHT	16		//标题行高
-#define MENU_VISIBLE_ROWS		3		//标题下显示3项
+#define MENU_TITLE_HEIGHT			16		//标题行高
+#define MENU_VISIBLE_ROWS			3		//标题下显示3项
 
 /* ---------------- 菜单项 ---------------- */
 static uint8_t *const main_menu_items[MENU_MAIN_COUNT + 1] =
@@ -55,13 +55,13 @@ static uint8_t *const language_menu_items[MENU_LANGUAGE_COUNT] =
 };
 
 /* ---------------- 变量 ---------------- */
-static uint8_t current_page;			//当前页面
-static uint8_t cursor_index;		//光标位置
-static uint8_t display_pending;		//显示信号量,1=待刷新
-static uint32_t live_refresh_tick;	//实时页面上次刷新时刻
-static Sensor_Data sensor_view;	//灰度页数据
+static uint8_t current_page;							//当前页面
+static uint8_t cursor_index;							//光标位置
+static uint8_t display_pending;							//显示信号量,1=待刷新
+static uint32_t live_refresh_tick;						//实时页面上次刷新时刻
+static Sensor_Data sensor_view;							//灰度页数据
 
-static uint8_t uart_line_primary[17] = "waiting...";	//串口页第1行
+static uint8_t uart_line_primary[17] = "None";	//串口页第1行
 static uint8_t uart_line_secondary[17] = "\0";			//串口页第2行
 
 static float imu_yaw_angle;		//航向角,度

@@ -5,14 +5,14 @@
 typedef struct
 {
 	float proportional_gain;				//比例系数
-	float integral_gain;				//积分系数
-	float derivative_gain;				//微分系数
-	float last_error;			//上次误差 e(k-1)
-	float second_last_error;		//上上次误差 e(k-2)
-	float dead_zone;		//死区
-	float output;			//当前输出(增量累加)
-	float output_minimum;			//输出下限
-	float output_maximum;			//输出上限
+	float integral_gain;					//积分系数
+	float derivative_gain;					//微分系数
+	float last_error;						//上次误差 e(k-1)
+	float second_last_error;				//上上次误差 e(k-2)
+	float dead_zone;						//死区
+	float output;							//当前输出(增量累加)
+	float output_minimum;					//输出下限
+	float output_maximum;					//输出上限
 } PID;
 
 /* ---------------- 函数 ---------------- */

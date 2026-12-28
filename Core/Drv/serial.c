@@ -4,7 +4,7 @@
 #include "serial.h"
 
 static char serial_receive_lines[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];	//接收队列
-static volatile uint8_t serial_receive_count = 0;						//已完成行数
+static volatile uint8_t serial_receive_count = 0;							//已完成行数
 
 static uint8_t receive_byte;	//单字节接收缓冲
 static uint8_t receive_state;	//0=正常接收,1=丢弃本行

@@ -3,14 +3,14 @@
 
 typedef struct
 {
-	uint8_t pin_state;		//空闲电平
-	uint8_t last_pin_state;	//上次采样电平
+	uint8_t pin_state;			//空闲电平
+	uint8_t last_pin_state;		//上次采样电平
 	uint8_t debounce_count;		//消抖计数
-	uint8_t trigger_flag;	//已触发标志
+	uint8_t trigger_flag;		//已触发标志
 } Key_t;
 
-static Key_t g_key_pb11;	//PB11
-static Key_t g_key_pc13;	//PC13
+static Key_t g_key_pb11;		//PB11
+static Key_t g_key_pc13;		//PC13
 
 //读引脚电平
 static uint8_t Key_ReadState(GPIO_TypeDef *port,uint16_t pin)

@@ -57,7 +57,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-//原串口/VOFA等任务已移入Core/Ctrl/sys.c,由SysRun()调用
+//任务调度见Core/Ctrl/sys.c
 /* USER CODE END 0 */
 
 /**

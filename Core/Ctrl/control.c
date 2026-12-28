@@ -14,47 +14,52 @@
 #include <string.h>
 
 /* ---------------- 宏定义 ---------------- */
-#define ANGLE_OUTPUT_LIMIT		12		//角度环输出限幅,单位脉冲/10ms(原10,随速度+25%取整)
-#define PIVOT_SPEED		25		//原地转单轮目标速度,脉冲/10ms(原20,整体提速25%)
-#define ANGLE_PROPORTIONAL_GAIN			(-1.25f)	//角度环比例(原-1.0,随速度+25%)
-#define ANGLE_DERIVATIVE_GAIN			(-25.0f)//角度环微分(原-20,随速度+25%)
+#define ANGLE_OUTPUT_LIMIT					12				//角度环输出限幅,脉冲/10ms
+#define PIVOT_SPEED							25				//原地转单轮目标速度,脉冲/10ms
+#define ANGLE_PROPORTIONAL_GAIN				(-1.25f)		//角度环比例
+#define ANGLE_DERIVATIVE_GAIN				(-25.0f)		//角度环微分
 
-#define VELOCITY_PROPORTIONAL_GAIN			(5.0f)	//速度环比例
-#define VELOCITY_INTEGRAL_GAIN			(20.0f)	//速度环积分
-#define VELOCITY_DERIVATIVE_GAIN			(0.0f)	//速度环微分
+#define VELOCITY_PROPORTIONAL_GAIN			(5.0f)			//速度环比例
+#define VELOCITY_INTEGRAL_GAIN				(20.0f)			//速度环积分
+#define VELOCITY_DERIVATIVE_GAIN			(0.0f)			//速度环微分
 
-#define IMU_YAW_DIRECTION	1.0f	//右转为正,方向不符取-1.0f
-#define YAW_JUMP_MINIMUM	20.0f	//Yaw跳变判定最小阈值,单位度
-#define YAW_JUMP_RATE	0.4f	//每ms允许转角,度/ms
+#define IMU_YAW_DIRECTION					1.0f			//右转为正,方向不符取-1.0f
+#define YAW_JUMP_MINIMUM					20.0f			//Yaw跳变判定最小阈值,单位度
+#define YAW_JUMP_RATE						0.4f			//每ms允许转角,度/ms
 
 /* ---------------- 变量 ---------------- */
-Param_t g_parameters = {ANGLE_PROPORTIONAL_GAIN,ANGLE_DERIVATIVE_GAIN,VELOCITY_PROPORTIONAL_GAIN,VELOCITY_INTEGRAL_GAIN,VELOCITY_DERIVATIVE_GAIN};	//当前参数
+Param_t g_parameters = {ANGLE_PROPORTIONAL_GAIN,
+						ANGLE_DERIVATIVE_GAIN,
+						VELOCITY_PROPORTIONAL_GAIN,
+						VELOCITY_INTEGRAL_GAIN,
+						VELOCITY_DERIVATIVE_GAIN};			//当前参数
+
 static const uint16_t PARAM_ADDRESS = 0;					//EEPROM存储起始地址
 
-static PID left_wheel_pid;		//左轮PID
-static PID right_wheel_pid;		//右轮PID
-static Sensor_Data sensor_sample;	//灰度采样
+static PID left_wheel_pid;									//左轮PID
+static PID right_wheel_pid;									//右轮PID
+static Sensor_Data sensor_sample;							//灰度采样
 
-static float target_heading_angle = 0.0f;	//目标航向角,单位度
-static float yaw_zero_offset = 0.0f;				//航向零位
-static float previous_angle_error = 0.0f;				//上次角度误差
-static uint8_t pivot_mode_enabled = 0;					//1=原地转模式
-static uint8_t angle_loop_enabled = 0;		//1=弧线段角度环使能
+static float target_heading_angle = 0.0f;					//目标航向角,单位度
+static float yaw_zero_offset = 0.0f;						//航向零位
+static float previous_angle_error = 0.0f;					//上次角度误差
+static uint8_t pivot_mode_enabled = 0;						//1=原地转模式
+static uint8_t angle_loop_enabled = 0;						//1=弧线段角度环使能
 
-static int16_t left_target_speed = 0;	//左轮目标速度,脉冲/10ms
-static int16_t right_target_speed = 0;	//右轮目标速度,脉冲/10ms
-static int16_t left_actual_speed = 0;	//左轮实测速度,脉冲/10ms
-static int16_t right_actual_speed = 0;	//右轮实测速度,脉冲/10ms
-static int16_t debug_angle_offset = 0;	//角度环差速,调试用
-static int16_t debug_line_correction = 0;	//循迹修正,调试用
-static uint32_t odometer_pulses = 0;		//直段定长里程,左右平均脉冲累计
+static int16_t left_target_speed = 0;						//左轮目标速度,脉冲/10ms
+static int16_t right_target_speed = 0;						//右轮目标速度,脉冲/10ms
+static int16_t left_actual_speed = 0;						//左轮实测速度,脉冲/10ms
+static int16_t right_actual_speed = 0;						//右轮实测速度,脉冲/10ms
+static int16_t debug_angle_offset = 0;						//角度环差速,调试用
+static int16_t debug_line_correction = 0;					//循迹修正,调试用
+static uint32_t odometer_pulses = 0;						//直段定长里程,左右平均脉冲累计
 
-static uint8_t yaw_filter_valid = 0;		//1=已有有效Yaw
-static float yaw_filter_last = 0.0f;		//上次有效Yaw
-static uint32_t yaw_filter_last_tick = 0;		//上次采样时刻,ms
+static uint8_t yaw_filter_valid = 0;						//1=已有有效Yaw
+static float yaw_filter_last = 0.0f;						//上次有效Yaw
+static uint32_t yaw_filter_last_tick = 0;					//上次采样时刻,ms
 
-static uint8_t control_loop_running = 0;		//控制环运行开关
-static uint8_t control_loop_divider = 0;		//1ms分频计数
+static uint8_t control_loop_running = 0;					//控制环运行开关
+static uint8_t control_loop_divider = 0;					//1ms分频计数
 
 /* ---------------- 航向滤波 ---------------- */
 //原始Yaw带符号
@@ -190,7 +195,7 @@ void Control_Task(void)
 	right_pulse_count = Encoder_ReadClear(right);
 	left_actual_speed  = left_pulse_count;
 	right_actual_speed = right_pulse_count;
-	odometer_pulses += (uint32_t)(((left_pulse_count < 0 ? -left_pulse_count : left_pulse_count) + (right_pulse_count < 0 ? -right_pulse_count : right_pulse_count)) / 2);	//累计里程
+		odometer_pulses += (uint32_t)(((left_pulse_count < 0 ? -left_pulse_count : left_pulse_count) + (right_pulse_count < 0 ? -right_pulse_count : right_pulse_count)) / 2);	//累计里程
 
 	left_pulse_output  = PID_Calc(&left_wheel_pid, (float)left_wheel_target, (float)left_pulse_count, CONTROL_PERIOD);
 	right_pulse_output = PID_Calc(&right_wheel_pid,(float)right_wheel_target,(float)right_pulse_count,CONTROL_PERIOD);

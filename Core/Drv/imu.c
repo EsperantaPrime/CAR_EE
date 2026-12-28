@@ -2,12 +2,12 @@
 #include "imu.h"
 #include "usart.h"
 
-#define YAW_GAIN_POSITIVE	1.01408f	//正向标度补偿 360/355
-#define YAW_GAIN_NEGATIVE	1.00300f	//负向标度补偿(360/358下调,修BD段多圈后往圆内偏)
-#define YAW_NOISE_DEGREES	0.1f		//小于该增量视为噪声,不补偿
+#define YAW_GAIN_POSITIVE	1.01408f		//正向标度补偿
+#define YAW_GAIN_NEGATIVE	1.00300f		//负向标度补偿
+#define YAW_NOISE_DEGREES	0.1f			//小于该增量视为噪声,不补偿
 
-static float compensated_yaw = 0.0f;	//补偿后航向角,度,-180~180
-static float previous_raw_yaw = 0.0f;	//上帧原始Yaw,度
+static float compensated_yaw = 0.0f;		//补偿后航向角,度,-180~180
+static float previous_raw_yaw = 0.0f;		//上帧原始Yaw,度
 static uint8_t first_frame_received = 0;	//1=已收首帧
 
 //串口2中断配置
