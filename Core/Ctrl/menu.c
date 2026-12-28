@@ -75,8 +75,8 @@ static void Menu_InvertRow(uint8_t row_y)
 	uint8_t column_index;
 	for(column_index=0;column_index<SCREEN_COLUMN;column_index++)
 	{
-		screen_buffer[page_index][column_index] ^= 0xFF;
-		screen_buffer[page_index+1][column_index] ^= 0xFF;
+		ScreenBuffer[page_index][column_index] ^= 0xFF;
+		ScreenBuffer[page_index+1][column_index] ^= 0xFF;
 	}
 }
 

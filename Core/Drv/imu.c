@@ -2,13 +2,13 @@
 #include "imu.h"
 #include "usart.h"
 
-#define YAW_GAIN_POSITIVE	1.01408f		//正向标度补偿
-#define YAW_GAIN_NEGATIVE	1.00300f		//负向标度补偿
-#define YAW_NOISE_DEGREES	0.1f			//小于该增量视为噪声,不补偿
+#define YAW_GAIN_POS	1.01408f	//正向标度补偿
+#define YAW_GAIN_NEG	1.00300f	//负向标度补偿
+#define YAW_NOISE_DEG	0.1f		//小于该增量视为噪声,不补偿
 
-static float compensated_yaw = 0.0f;		//补偿后航向角,度,-180~180
-static float previous_raw_yaw = 0.0f;		//上帧原始Yaw,度
-static uint8_t first_frame_received = 0;	//1=已收首帧
+static float s_yaw = 0.0f;	//补偿后航向角,度,-180~180
+static float s_raw = 0.0f;	//上帧原始Yaw,度
+static uint8_t s_raw_valid = 0;	//1=已收首帧
 
 //串口2中断配置
 void uart2_init(uint32_t bound)
@@ -21,50 +21,50 @@ void uart2_init(uint32_t bound)
 
 //5字节帧:0x5A + TYPE + DATA_L + DATA_H + SUM
 //TYPE 0xAA=角速度(未用),0xBB=Yaw
-static void Imu_ParseByte(unsigned char received_byte)
+static void CopeSerial2Data(unsigned char ucData)
 {
-	static unsigned char receive_buffer[5];
-	static unsigned char receive_count = 0;
-	unsigned char checksum;
+	static unsigned char ucRxBuffer[5];
+	static unsigned char ucRxCnt = 0;
+	unsigned char sum;
 
-	if (receive_count == 0 && received_byte != 0x5A) return;
-	receive_buffer[receive_count++] = received_byte;
-	if (receive_count < 5) return;
+	if (ucRxCnt == 0 && ucData != 0x5A) return;
+	ucRxBuffer[ucRxCnt++] = ucData;
+	if (ucRxCnt < 5) return;
 
-	receive_count = 0;
-	checksum = (unsigned char)(receive_buffer[0] + receive_buffer[1] + receive_buffer[2] + receive_buffer[3]);
-	if (checksum != receive_buffer[4]) return;
+	ucRxCnt = 0;
+	sum = (unsigned char)(ucRxBuffer[0] + ucRxBuffer[1] + ucRxBuffer[2] + ucRxBuffer[3]);
+	if (sum != ucRxBuffer[4]) return;
 
-	if (receive_buffer[1] == 0xBB)
+	if (ucRxBuffer[1] == 0xBB)
 	{
-		short raw_yaw_integer = (short)((receive_buffer[3] << 8) | receive_buffer[2]);
-		float raw_yaw = (float)raw_yaw_integer / 32768.0f * 180.0f;
-		float yaw_delta;
+		short yaw = (short)((ucRxBuffer[3] << 8) | ucRxBuffer[2]);
+		float raw = (float)yaw / 32768.0f * 180.0f;
+		float d;
 
-		if (first_frame_received == 0)
+		if (s_raw_valid == 0)
 		{
-			previous_raw_yaw = raw_yaw;
-			compensated_yaw = raw_yaw;
-			first_frame_received = 1;
+			s_raw = raw;
+			s_yaw = raw;
+			s_raw_valid = 1;
 			return;
 		}
-		yaw_delta = raw_yaw - previous_raw_yaw;
-		previous_raw_yaw = raw_yaw;
-		if (yaw_delta > 180.0f) yaw_delta -= 360.0f;
-		if (yaw_delta < -180.0f) yaw_delta += 360.0f;
+		d = raw - s_raw;
+		s_raw = raw;
+		if (d > 180.0f) d -= 360.0f;
+		if (d < -180.0f) d += 360.0f;
 		//按转向做标度补偿,小增量原样累加
-		if (yaw_delta > YAW_NOISE_DEGREES) compensated_yaw += yaw_delta * YAW_GAIN_POSITIVE;
-		else if (yaw_delta < -YAW_NOISE_DEGREES) compensated_yaw += yaw_delta * YAW_GAIN_NEGATIVE;
-		else compensated_yaw += yaw_delta;
-		if (compensated_yaw > 180.0f) compensated_yaw -= 360.0f;
-		if (compensated_yaw < -180.0f) compensated_yaw += 360.0f;
+		if (d > YAW_NOISE_DEG) s_yaw += d * YAW_GAIN_POS;
+		else if (d < -YAW_NOISE_DEG) s_yaw += d * YAW_GAIN_NEG;
+		else s_yaw += d;
+		if (s_yaw > 180.0f) s_yaw -= 360.0f;
+		if (s_yaw < -180.0f) s_yaw += 360.0f;
 	}
 }
 
 //读当前Yaw,单位度
 float Yaw(void)
 {
-	return compensated_yaw;
+	return s_yaw;
 }
 
 //串口2中断
@@ -72,7 +72,7 @@ void USART2_IRQHandler(void)
 {
 	if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE) != RESET)
 	{
-		Imu_ParseByte((unsigned char)(huart2.Instance->DR & 0xFFU));
+		CopeSerial2Data((unsigned char)(huart2.Instance->DR & 0xFFU));
 	}
 	if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_ORE) != RESET)
 	{

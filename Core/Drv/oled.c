@@ -3,42 +3,42 @@
 #include "oledfont.h"
 #include "cnfont.h"
 
-uint8_t screen_buffer[SCREEN_PAGE_COUNT][SCREEN_COLUMN];	//显存
+uint8_t ScreenBuffer[SCREEN_PAGE_NUM][SCREEN_COLUMN];	//显存
 
-//写1字节:register_address=0x00命令,0x40数据
-static void I2C_WriteByte(uint8_t register_address,uint8_t data_byte)
+//写1字节:addr=0x00命令,0x40数据
+static void I2C_WriteByte(uint8_t addr,uint8_t data)
 {
-	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,register_address,I2C_MEMADD_SIZE_8BIT,&data_byte,1,10);
+	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,addr,I2C_MEMADD_SIZE_8BIT,&data,1,10);
 }
 
-static void WriteCmd(uint8_t command){ I2C_WriteByte(0x00,command); }
+static void WriteCmd(uint8_t cmd){ I2C_WriteByte(0x00,cmd); }
 
 //清显存
 void OLED_ClearRAM(void)
 {
-	uint8_t page_index,column_index;
-	for(page_index=0;page_index<8;page_index++)
-		for(column_index=0;column_index<128;column_index++)
-			screen_buffer[page_index][column_index]=0x00;
+	uint8_t m,n;
+	for(m=0;m<8;m++)
+		for(n=0;n<128;n++)
+			ScreenBuffer[m][n]=0x00;
 }
 
 //整屏刷新,按页连写
 void OLED_RefreshRAM(void)
 {
-	uint8_t page_index;
-	for(page_index=0;page_index<8;page_index++)
+	uint8_t m;
+	for(m=0;m<8;m++)
 	{
-		WriteCmd(0xb0+page_index);WriteCmd(0x00);WriteCmd(0x10);
-		HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&screen_buffer[page_index][0],SCREEN_COLUMN,50);
+		WriteCmd(0xb0+m);WriteCmd(0x00);WriteCmd(0x10);
+		HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[m][0],SCREEN_COLUMN,50);
 	}
 }
 
 //刷新一页(page0~7)
-void OLED_RefreshPage(uint8_t page_index)
+void OLED_RefreshPage(uint8_t page)
 {
-	if(page_index >= SCREEN_PAGE_COUNT) return;
-	WriteCmd(0xb0+page_index);WriteCmd(0x00);WriteCmd(0x10);
-	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&screen_buffer[page_index][0],SCREEN_COLUMN,50);
+	if(page >= SCREEN_PAGE_NUM) return;
+	WriteCmd(0xb0+page);WriteCmd(0x00);WriteCmd(0x10);
+	HAL_I2C_Mem_Write(&hi2c1,OLED_ADDRESS,0x40,I2C_MEMADD_SIZE_8BIT,&ScreenBuffer[page][0],SCREEN_COLUMN,50);
 }
 
 //初始化SSD1306
@@ -60,83 +60,83 @@ void OLED_Init(void)
 }
 
 //画点
-static void OLED_SetPixel(int16_t x_position,int16_t y_position,uint8_t set_pixel)
+static void OLED_SetPixel(int16_t x,int16_t y,uint8_t set_pixel)
 {
-	if(x_position>=0 && x_position<SCREEN_COLUMN && y_position>=0 && y_position<SCREEN_ROW)
+	if(x>=0 && x<SCREEN_COLUMN && y>=0 && y<SCREEN_ROW)
 	{
-		if(set_pixel) screen_buffer[y_position/8][x_position]|=(0x01<<(y_position%8));
-		else screen_buffer[y_position/8][x_position]&=~(0x01<<(y_position%8));
+		if(set_pixel) ScreenBuffer[y/8][x]|=(0x01<<(y%8));
+		else ScreenBuffer[y/8][x]&=~(0x01<<(y%8));
 	}
 }
 
-//ASCII字符串,x,y像素坐标,text_size 1=6x8 2=8x16
-void OLED_ShowStr(int16_t x_position,int16_t y_position,uint8_t text[],uint8_t text_size)
+//ASCII字符串,x,y像素坐标,TextSize 1=6x8 2=8x16
+void OLED_ShowStr(int16_t x,int16_t y,uint8_t ch[],uint8_t TextSize)
 {
-	int16_t character_code;
-	uint8_t text_index=0,glyph_column,glyph_row,glyph_bit;
-	if(text==0) return;
-	while(text[text_index]!='\0')
+	int16_t c;
+	uint8_t j=0,m,n,i;
+	if(ch==0) return;
+	while(ch[j]!='\0')
 	{
-		character_code=text[text_index]-32;
-		if(character_code<0) break;
-		if(x_position>=125 || (127-x_position<6))
+		c=ch[j]-32;
+		if(c<0) break;
+		if(x>=125 || (127-x<6))
 		{
-			x_position=0;y_position+=8;
-			if(63-y_position<8) break;
+			x=0;y+=8;
+			if(63-y<8) break;
 		}
-		if(text_size==1)
+		if(TextSize==1)
 		{
-			for(glyph_column=0;glyph_column<6;glyph_column++)
-				for(glyph_row=0;glyph_row<8;glyph_row++)
-					OLED_SetPixel((int16_t)(x_position+glyph_column),(int16_t)(y_position+glyph_row),(ascii_font_6x8[character_code][glyph_column]>>glyph_row)&0x01);
-			x_position+=6;
+			for(m=0;m<6;m++)
+				for(n=0;n<8;n++)
+					OLED_SetPixel((int16_t)(x+m),(int16_t)(y+n),(asc2_0806[c][m]>>n)&0x01);
+			x+=6;
 		}
 		else
 		{
-			for(glyph_column=0;glyph_column<2;glyph_column++)
-				for(glyph_row=0;glyph_row<8;glyph_row++)
-					for(glyph_bit=0;glyph_bit<8;glyph_bit++)
-						OLED_SetPixel((int16_t)(x_position+glyph_row),(int16_t)(y_position+glyph_bit+glyph_column*8),(ascii_font_8x16[character_code][glyph_row+glyph_column*8]>>glyph_bit)&0x01);
-			x_position+=8;
+			for(m=0;m<2;m++)
+				for(n=0;n<8;n++)
+					for(i=0;i<8;i++)
+						OLED_SetPixel((int16_t)(x+n),(int16_t)(y+i+m*8),(asc2_1608[c][n+m*8]>>i)&0x01);
+			x+=8;
 		}
-		text_index++;
+		j++;
 	}
 }
 
 //中文/ASCII混排,按GBK内码查16x16字库,不折行
-void OLED_ShowChinese(int16_t x_position,int16_t y_position,uint8_t *text)
+void OLED_ShowChinese(int16_t x,int16_t y,uint8_t *ch)
 {
-	uint16_t glyph_index;
-	int16_t text_length=0;
-	uint8_t glyph_page,glyph_column,glyph_bit,glyph_found;
-	uint8_t single_character[2];
-	if(text==0) return;
-	while(text[text_length]!='\0')
+	uint16_t i;
+	int16_t len=0;
+	uint8_t m,n,j,found;
+	uint8_t one[2];
+	if(ch==0) return;
+	while(ch[len]!='\0')
 	{
-		if(text[text_length]<0x80)		//ASCII走8x16字模
+		if(ch[len]<0x80)		//ASCII走8x16字模
 		{
-			if(127-x_position<8) break;
-			single_character[0]=text[text_length];single_character[1]='\0';
-			OLED_ShowStr(x_position,y_position,single_character,2);
-			x_position+=8;text_length++;
+			if(127-x<8) break;
+			one[0]=ch[len];one[1]='\0';
+			OLED_ShowStr(x,y,one,2);
+			x+=8;len++;
 			continue;
 		}
-		if(127-x_position<16) break;
-		glyph_found=0;
-		for(glyph_index=0;glyph_index<sizeof(chinese_font_16x16)/sizeof(ChineseGlyph);glyph_index++)
+		if(127-x<16) break;
+		found=0;
+		for(i=0;i<sizeof(F16x16_CN)/sizeof(GB2312_CN);i++)
 		{
-			if(chinese_font_16x16[glyph_index].index[0]==text[text_length] && chinese_font_16x16[glyph_index].index[1]==text[text_length+1])
+			if(F16x16_CN[i].index[0]==ch[len] && F16x16_CN[i].index[1]==ch[len+1])
 			{
-				for(glyph_page=0;glyph_page<2;glyph_page++)
-					for(glyph_column=0;glyph_column<16;glyph_column++)
-						for(glyph_bit=0;glyph_bit<8;glyph_bit++)
-							OLED_SetPixel((int16_t)(x_position+glyph_column),(int16_t)(y_position+glyph_bit+glyph_page*8),(chinese_font_16x16[glyph_index].encoder[glyph_column+glyph_page*16]>>glyph_bit)&0x01);
-				x_position+=16;
-				text_length+=2;
-				glyph_found=1;
+				for(m=0;m<2;m++)
+					for(n=0;n<16;n++)
+						for(j=0;j<8;j++)
+							OLED_SetPixel((int16_t)(x+n),(int16_t)(y+j+m*8),(F16x16_CN[i].encoder[n+m*16]>>j)&0x01);
+				x+=16;
+				len+=2;
+				found=1;
 				break;
 			}
 		}
-		if(glyph_found==0) text_length++;
+		if(found==0) len++;
 	}
 }
