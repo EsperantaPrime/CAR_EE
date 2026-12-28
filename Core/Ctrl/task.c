@@ -6,8 +6,8 @@
 #include "line.h"
 
 /* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED			30		//正常速度,脉冲/10ms
-#define TASK_FINISH_FLAGS	17		//4圈完成:flag到17停车
+#define TASK_SPEED			35		//正常速度,脉冲/10ms
+#define TASK_FINISH_FLAGS	34		//4圈完成:flag到17停车
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 
 #define TASK_ANGLE_A		35.234834f	//直段目标角 atan(76/100)-2
@@ -56,7 +56,7 @@ static void Mode_Update(const Sensor_Data *d)
 		if(d->count == 0)		//离线:全白连续2拍才算
 		{
 			release_cnt++;
-			if(release_cnt >= 2)
+			if(release_cnt >= 3)
 			{
 				flag_times++;
 				last_line = 0;

@@ -45,5 +45,7 @@ int16_t Control_GetActualLeft(void);				//读左轮实测速度
 int16_t Control_GetActualRight(void);				//读右轮实测速度
 int16_t Control_GetOffset(void);					//读角度环差速
 int16_t Control_GetCorrect(void);					//读循迹修正
+uint32_t Control_GetOdo(void);						//读定长里程,左右平均脉冲
+void Control_ResetOdo(void);						//清定长里程
 
 #endif

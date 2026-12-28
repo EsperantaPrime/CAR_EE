@@ -47,6 +47,7 @@ static int16_t g_actual_left = 0;	//左轮实测速度,脉冲/10ms
 static int16_t g_actual_right = 0;	//右轮实测速度,脉冲/10ms
 static int16_t g_dbg_offset = 0;	//角度环差速,调试用
 static int16_t g_dbg_correct = 0;	//循迹修正,调试用
+static uint32_t g_odo = 0;		//直段定长里程,左右平均脉冲累计
 
 static uint8_t s_yaw_valid = 0;		//1=已有有效Yaw
 static float s_yaw_last = 0.0f;		//上次有效Yaw
@@ -189,6 +190,7 @@ void Control_Task(void)
 	cnt_right = Encoder_ReadClear(right);
 	g_actual_left  = cnt_left;
 	g_actual_right = cnt_right;
+	g_odo += (uint32_t)(((cnt_left < 0 ? -cnt_left : cnt_left) + (cnt_right < 0 ? -cnt_right : cnt_right)) / 2);	//累计里程
 
 	pwm_left  = PID_Calc(&g_pid_left, (float)target_left, (float)cnt_left, CONTROL_PERIOD);
 	pwm_right = PID_Calc(&g_pid_right,(float)target_right,(float)cnt_right,CONTROL_PERIOD);
@@ -391,4 +393,14 @@ int16_t Control_GetOffset(void)
 int16_t Control_GetCorrect(void)
 {
 	return g_dbg_correct;
+}
+
+uint32_t Control_GetOdo(void)
+{
+	return g_odo;
+}
+
+void Control_ResetOdo(void)
+{
+	g_odo = 0;
 }
