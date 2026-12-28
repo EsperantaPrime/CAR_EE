@@ -15,7 +15,7 @@
 
 /* ---------------- 宏定义 ---------------- */
 #define ANGLE_LIMIT		10		//角度环输出限幅,单位脉冲/10ms
-#define PIVOT_SPEED		20		//原地转单轮目标速度,脉冲/10ms
+#define PIVOT_SPEED		25		//原地转单轮目标速度,脉冲/10ms(原20,整体提速25%)
 #define ANG_KP			(-1.0f)	//角度环比例
 #define ANG_KD			(-20.0f)//角度环微分
 
