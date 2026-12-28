@@ -7,7 +7,7 @@
 /* ---------------- 宏定义 ---------------- */
 #define LINE_PROPORTIONAL_GAIN       	8.75f	//比例
 #define LINE_INTEGRAL_GAIN        		43.0f	//积分
-#define LINE_DERIVATIVE_GAIN      	  	0.0f	//微分
+#define LINE_DERIVATIVE_GAIN      	  	0.01f	//微分
 #define LINE_PERIOD    					0.01f	//控制周期,单位s
 #define LINE_CORRECTION_MAXIMUM  		25		//输出限幅±25脉冲
 
