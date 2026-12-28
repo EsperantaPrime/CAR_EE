@@ -1,4 +1,5 @@
 //驱动层:VOFA+ FireWater发送
+//28号ai新加，未研读
 #ifndef __VOFA_H
 #define __VOFA_H
 

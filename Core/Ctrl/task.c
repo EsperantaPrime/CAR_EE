@@ -135,6 +135,7 @@ void Task_Task(void)
 	}
 
 	//分段表:crossing_count%4选目标角,弧段按Yaw门限决定角度环开关
+	//此处为ai提供思路
 		switch(crossing_count % 4)
 	{
 		case 1:
@@ -190,6 +191,7 @@ void Task_Task(void)
 			break;
 	}
 	//直段转到位后:按已走里程占定长的比例把速度从 TASK_SPEED 线性降到 END
+	//此处为ai提供思路
 		if(((crossing_count % 2) != 0) && rotation_completed == 1)
 	{
 		uint32_t odometer_value = Control_GetOdo();

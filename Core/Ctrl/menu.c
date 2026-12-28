@@ -81,6 +81,7 @@ static void Menu_InvertRow(uint8_t row_y)
 }
 
 //整数格式化为"12.3"(入参放大10倍)
+//ai提供补丁
 static void Menu_Fmt1(int16_t scaled_value,uint8_t *text_buffer)
 {
 	uint8_t write_index=0,digit_index=0,negative_flag=0;
@@ -148,6 +149,7 @@ static void Menu_DrawUart(void)
 }
 
 //灰度页:11位状态+P/C+F/O/C
+//ai提供补丁，暂未阅读
 static void Menu_DrawGray(void)
 {
 	uint8_t text_buffer[24],index,write_index;

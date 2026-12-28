@@ -195,6 +195,7 @@ void Control_Task(void)
 	right_pulse_count = Encoder_ReadClear(right);
 	left_actual_speed  = left_pulse_count;
 	right_actual_speed = right_pulse_count;
+	//ai提供补丁
 		odometer_pulses += (uint32_t)(((left_pulse_count < 0 ? -left_pulse_count : left_pulse_count) + (right_pulse_count < 0 ? -right_pulse_count : right_pulse_count)) / 2);	//累计里程
 
 	left_pulse_output  = PID_Calc(&left_wheel_pid, (float)left_wheel_target, (float)left_pulse_count, CONTROL_PERIOD);
@@ -221,6 +222,7 @@ void Control_1msTick(void)
 }
 
 /* ---------------- 接口 ---------------- */
+//ai提供补丁
 //设左右轮目标速度,单位脉冲/10ms
 void Control_SetTarget(int16_t left,int16_t right)
 {

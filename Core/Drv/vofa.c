@@ -1,4 +1,5 @@
 //驱动层:VOFA+ FireWater发送,不依赖printf
+//28号ai新加，未研读
 #include "vofa.h"
 #include "serial.h"
 
