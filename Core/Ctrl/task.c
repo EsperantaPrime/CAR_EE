@@ -11,6 +11,7 @@
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MIN_ODO	2000	//压线提前的最小里程,防转完还压着弧尾线
+#define TASK_STRAIGHT_END_SPEED	15	//直段末端降到的速度,脉冲/10ms
 
 #define TASK_ANGLE_A		38.659808f	//直段目标角 atan(80/100),按R=40标准
 #define TASK_ANGLE_C		141.340192f	//180-A
@@ -88,6 +89,7 @@ void Task_Init(void)
 void Task_Task(void)
 {
 	float yaw;
+	int16_t spd;
 
 	Sensor_Read(&act_sensor);
 
@@ -195,5 +197,16 @@ void Task_Task(void)
 			}
 			break;
 	}
-	Control_SetTarget(TASK_SPEED,TASK_SPEED);
+	//直段转到位后:按已走里程占定长的比例把速度从 TASK_SPEED 线性降到 END
+	if(((flag_times % 2) != 0) && rot_done == 1)
+	{
+		uint32_t odo = Control_GetOdo();
+		if(odo > TASK_STRAIGHT_PULSES) odo = TASK_STRAIGHT_PULSES;
+		spd = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * odo / TASK_STRAIGHT_PULSES);
+		Control_SetTarget(spd, spd);
+	}
+	else
+	{
+		Control_SetTarget(TASK_SPEED, TASK_SPEED);
+	}
 }
