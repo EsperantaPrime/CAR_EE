@@ -7,7 +7,6 @@
 
 /* ---------------- 宏定义 ---------------- */
 #define TASK_SPEED			35		//正常速度,脉冲/10ms
-#define TASK_FINISH_FLAGS	34		//4圈完成:flag到17停车
 #define TASK_ANGLE_TOL		2.0f	//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES	8000	//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MIN_ODO	2000	//压线提前的最小里程,防转完还压着弧尾线
@@ -133,13 +132,6 @@ void Task_Task(void)
 		last_flag = flag_times;
 		arc_done = 0;
 		Line_Reset();
-	}
-
-	if(flag_times >= TASK_FINISH_FLAGS)
-	{
-		Control_Stop();
-		act_state = TASK_DONE;
-		return;
 	}
 
 	//flag%4选目标角,弧段按Yaw门限决定角度环开关
