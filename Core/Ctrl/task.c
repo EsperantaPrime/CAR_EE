@@ -11,6 +11,7 @@
 #define TASK_STRAIGHT_PULSES			8000			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			12				//直段末端速度,脉冲/10ms
+#define TASK_ARC_CONFIRM_LINE_STEPS	5				//弧段至少确认压线拍数,够数才允许判出弧
 
 #define TASK_ANGLE_POINT_A				36.659808f		//直段目标角 atan(80/100),R=40,补偿2度
 #define TASK_ANGLE_POINT_C				143.340192f		//180-A
@@ -21,6 +22,7 @@
 uint16_t crossing_count;								//过线次数
 static uint8_t previous_line_state;						//上一拍压线状态
 static uint8_t release_count;							//弧段全白连续拍数
+static uint8_t arc_line_steps;							//弧段已确认压线的拍数
 static uint8_t arc_completed;							//弧段角度环已到位锁存,防Yaw折返后重开
 static uint8_t rotation_completed;						//直段原地转已到位
 static uint16_t previous_flag;							//上一拍段号,用于换段清锁存
@@ -40,7 +42,7 @@ static void Angle_SetOnce(float target_angle)
 	}
 }
 
-//弧段出弧:进弧后确认压线在线上,之后全白1拍确认出弧
+//弧段出弧:进弧后确认压线在线上,压够拍数后全白1拍确认出弧
 static void Mode_Update(const Sensor_Data *sensor_data)
 {
 	if(previous_line_state == 0)
@@ -48,24 +50,30 @@ static void Mode_Update(const Sensor_Data *sensor_data)
 		if(sensor_data->active_count >= 1)		//进弧后首次压线,确认已在弧线上
 		{
 			previous_line_state = 1;
+			arc_line_steps = 1;
 		}
 	}
 	else
 	{
 		if(sensor_data->active_count == 0)		//离线:全白1拍确认出弧
 		{
-			release_count++;
-			if(release_count >= 1)
+			if(arc_line_steps >= TASK_ARC_CONFIRM_LINE_STEPS)	//压够拍数才承认出弧,防进弧滑出误判
 			{
-				crossing_count++;
-				previous_line_state = 0;
-				rotation_completed = 0;
-				release_count = 0;
+				release_count++;
+				if(release_count >= 1)
+				{
+					crossing_count++;
+					previous_line_state = 0;
+					rotation_completed = 0;
+					release_count = 0;
+					arc_line_steps = 0;
+				}
 			}
 		}
 		else
 		{
 			release_count = 0;
+			if(arc_line_steps < 255) arc_line_steps++;
 		}
 	}
 }
@@ -78,6 +86,7 @@ void Task_Init(void)
 	crossing_count = 1;
 	previous_line_state = 0;
 	release_count = 0;
+	arc_line_steps = 0;
 	arc_completed = 0;
 	rotation_completed = 0;
 	previous_flag = 0;
