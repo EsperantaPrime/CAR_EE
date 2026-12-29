@@ -12,10 +12,10 @@
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			12				//直段末端速度,脉冲/10ms
 
-#define TASK_ANGLE_POINT_A				38.659808f		//直段目标角 atan(80/100),按R=40标准
-#define TASK_ANGLE_POINT_C				141.340192f		//180-A
+#define TASK_ANGLE_POINT_A				36.659808f		//直段目标角 atan(80/100),R=40,补偿2度
+#define TASK_ANGLE_POINT_C				143.340192f		//180-A
 #define TASK_ANGLE_POINT_B				(-36.659808f)	//弧段调整角
-#define TASK_ANGLE_POINT_D				216.659808f		//180+A,补偿2度
+#define TASK_ANGLE_POINT_D				216.659808f		//180+A
 
 /* ---------------- 变量 ---------------- */
 uint16_t crossing_count;								//过线次数
