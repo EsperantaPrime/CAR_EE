@@ -8,15 +8,15 @@
 /* ---------------- 宏定义 ---------------- */
 #define TASK_SPEED						70				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			8000			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES			6700			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			22				//直段末端速度,脉冲/10ms
-#define TASK_ARC_CONFIRM_LINE_STEPS	40				//弧段至少确认压线拍数,够数才允许判出弧
+#define TASK_ARC_CONFIRM_LINE_STEPS		80				//弧段至少确认压线拍数,够数才允许判出弧
 
 #define TASK_ANGLE_POINT_A				36.659808f		//直段目标角 atan(80/100),R=40,补偿2度
 #define TASK_ANGLE_POINT_C				143.340192f		//180-A
-#define TASK_ANGLE_POINT_B				(-46.659808f)	//弧段调整角,试验+10度
-#define TASK_ANGLE_POINT_D				226.659808f		//180+A,试验+10度
+#define TASK_ANGLE_POINT_B				(-48.179808f)	//弧段调整角,入口按1.5度补偿
+#define TASK_ANGLE_POINT_D				225.169808f		//180+A,入口按1.5度补偿
 
 /* ---------------- 变量 ---------------- */
 uint16_t crossing_count;								//过线次数
