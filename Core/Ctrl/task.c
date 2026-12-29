@@ -15,10 +15,10 @@
 #define TASK_ARC_TURN_ANGLE				180.0f			//弧段出弧所需相对入弧转角,度
 #define TASK_ARC_TURN_TOLERANCE			3.0f			//弧段转角到位容差,度
 
-#define TASK_ANGLE_POINT_A				39.633539f		//直段目标角 atan(80/90),R=40,补偿2度
-#define TASK_ANGLE_POINT_C				140.366461f		//180-A
-#define TASK_ANGLE_POINT_B				(-51.153539f)	//弧段调整角,入口按1.5度补偿
-#define TASK_ANGLE_POINT_D				228.143539f		//180+A,入口按1.5度补偿
+#define TASK_ANGLE_POINT_A				41.264295f		//直段目标角 atan(80/85),R=40,补偿2度
+#define TASK_ANGLE_POINT_C				138.735705f		//180-A
+#define TASK_ANGLE_POINT_B				(-52.784295f)	//弧段调整角,入口按1.5度补偿
+#define TASK_ANGLE_POINT_D				229.774295f		//180+A,入口按1.5度补偿
 
 /* ---------------- 变量 ---------------- */
 uint16_t crossing_count;								//过线次数
