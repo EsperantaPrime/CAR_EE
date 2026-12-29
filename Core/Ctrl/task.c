@@ -12,6 +12,8 @@
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			22				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		80				//弧段至少确认压线拍数,够数才允许判出弧
+#define TASK_ARC_TURN_ANGLE				180.0f			//弧段出弧所需相对入弧转角,度
+#define TASK_ARC_TURN_TOLERANCE			3.0f			//弧段转角到位容差,度
 
 #define TASK_ANGLE_POINT_A				36.659808f		//直段目标角 atan(80/100),R=40,补偿2度
 #define TASK_ANGLE_POINT_C				143.340192f		//180-A
@@ -24,6 +26,9 @@ static uint8_t previous_line_state;						//上一拍压线状态
 static uint8_t release_count;							//弧段全白连续拍数
 static uint8_t arc_line_steps;							//弧段已确认压线的拍数
 static uint8_t arc_completed;							//弧段角度环已到位锁存,防Yaw折返后重开
+static float arc_entry_yaw;								//入弧首次压线时的yaw副本
+static uint8_t arc_entry_valid;							//已记录入弧yaw副本
+static uint8_t arc_turn_completed;						//弧段相对入弧转角已到位锁存
 static uint8_t rotation_completed;						//直段原地转已到位
 static uint16_t previous_flag;							//上一拍段号,用于换段清锁存
 static Sensor_Data active_sensor;						//本拍灰度
@@ -42,22 +47,36 @@ static void Angle_SetOnce(float target_angle)
 	}
 }
 
-//弧段出弧:进弧后确认压线在线上,压够拍数后全白1拍确认出弧
+//弧段出弧:进弧首次压线记录入弧yaw副本,压够拍数且相对转角到177度且角度到位后全白1拍确认出弧
 static void Mode_Update(const Sensor_Data *sensor_data)
 {
 	if(previous_line_state == 0)
 	{
-		if(sensor_data->active_count >= 1)		//进弧后首次压线,确认已在弧线上
+		if(sensor_data->active_count >= 1)		//进弧后首次扫到线,确认已在弧线上
 		{
 			previous_line_state = 1;
 			arc_line_steps = 1;
+			arc_entry_yaw = Control_GetYaw();	//记录入弧yaw副本,不改IMU角度本身
+			arc_entry_valid = 1;
+			arc_turn_completed = 0;
 		}
 	}
 	else
 	{
+		if(arc_entry_valid && arc_turn_completed == 0)	//用副本算相对转角,到177度立即锁存
+		{
+			float turn_delta = Control_GetYaw() - arc_entry_yaw;
+			if(turn_delta > 180.0f) turn_delta -= 360.0f;
+			if(turn_delta < -180.0f) turn_delta += 360.0f;
+			if(turn_delta < 0.0f) turn_delta = -turn_delta;
+			if(turn_delta >= TASK_ARC_TURN_ANGLE - TASK_ARC_TURN_TOLERANCE)
+			{
+				arc_turn_completed = 1;
+			}
+		}
 		if(sensor_data->active_count == 0)		//离线:全白1拍确认出弧
 		{
-			if(arc_line_steps >= TASK_ARC_CONFIRM_LINE_STEPS && arc_completed)	//压够拍数且角度到位才承认出弧
+			if(arc_line_steps >= TASK_ARC_CONFIRM_LINE_STEPS && arc_completed && arc_turn_completed)	//压够拍数且角度到位且转够180度才承认出弧
 			{
 				release_count++;
 				if(release_count >= 1)
@@ -88,6 +107,9 @@ void Task_Init(void)
 	release_count = 0;
 	arc_line_steps = 0;
 	arc_completed = 0;
+	arc_entry_yaw = 0.0f;
+	arc_entry_valid = 0;
+	arc_turn_completed = 0;
 	rotation_completed = 0;
 	previous_flag = 0;
 	segment_target_angle = 0.0f;
@@ -140,6 +162,8 @@ void Task_Task(void)
 	{
 		previous_flag = crossing_count;
 		arc_completed = 0;
+		arc_entry_valid = 0;
+		arc_turn_completed = 0;
 		Line_Reset();
 	}
 
