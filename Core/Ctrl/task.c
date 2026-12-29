@@ -57,7 +57,7 @@ static void Mode_Update(const Sensor_Data *sensor_data)
 	{
 		if(sensor_data->active_count == 0)		//离线:全白1拍确认出弧
 		{
-			if(arc_line_steps >= TASK_ARC_CONFIRM_LINE_STEPS)	//压够拍数才承认出弧,防进弧滑出误判
+			if(arc_line_steps >= TASK_ARC_CONFIRM_LINE_STEPS && arc_completed)	//压够拍数且角度到位才承认出弧
 			{
 				release_count++;
 				if(release_count >= 1)
