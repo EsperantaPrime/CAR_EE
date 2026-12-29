@@ -8,7 +8,7 @@
 /* ---------------- 宏定义 ---------------- */
 #define TASK_SPEED						70				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			6700			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES			6500			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			22				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		80				//弧段至少确认压线拍数,够数才允许判出弧
@@ -173,28 +173,42 @@ void Task_Task(void)
 			break;
 		}
 		case 2:
-			current_yaw = Control_GetYaw();
-			if(arc_completed == 0 && current_yaw > TASK_ANGLE_POINT_B)
+			if(previous_line_state == 1)	//确认压线进入弧段后再读角度环
 			{
-				Angle_SetOnce(TASK_ANGLE_POINT_B);
-				Control_SetAngleEnable(1);
+				current_yaw = Control_GetYaw();
+				if(arc_completed == 0 && current_yaw > TASK_ANGLE_POINT_B)
+				{
+					Angle_SetOnce(TASK_ANGLE_POINT_B);
+					Control_SetAngleEnable(1);
+				}
+				else
+				{
+					arc_completed = 1;	//已到B或已锁存,本段不再开
+					Control_SetAngleEnable(0);
+				}
 			}
 			else
 			{
-				arc_completed = 1;	//已到B或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
 		default:	//crossing_count%4==0
-			current_yaw = Control_GetYaw();
-			if(arc_completed == 0 && current_yaw < TASK_ANGLE_POINT_D)
+			if(previous_line_state == 1)	//确认压线进入弧段后再读角度环
 			{
-				Angle_SetOnce(TASK_ANGLE_POINT_D);
-				Control_SetAngleEnable(1);
+				current_yaw = Control_GetYaw();
+				if(arc_completed == 0 && current_yaw < TASK_ANGLE_POINT_D)
+				{
+					Angle_SetOnce(TASK_ANGLE_POINT_D);
+					Control_SetAngleEnable(1);
+				}
+				else
+				{
+					arc_completed = 1;	//已到D或已锁存,本段不再开
+					Control_SetAngleEnable(0);
+				}
 			}
 			else
 			{
-				arc_completed = 1;	//已到D或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
