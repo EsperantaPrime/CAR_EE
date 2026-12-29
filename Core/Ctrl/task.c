@@ -173,42 +173,28 @@ void Task_Task(void)
 			break;
 		}
 		case 2:
-			if(previous_line_state == 1)	//确认压线进入弧段后再读角度环
+			current_yaw = Control_GetYaw();
+			if(arc_completed == 0 && current_yaw > TASK_ANGLE_POINT_B)
 			{
-				current_yaw = Control_GetYaw();
-				if(arc_completed == 0 && current_yaw > TASK_ANGLE_POINT_B)
-				{
-					Angle_SetOnce(TASK_ANGLE_POINT_B);
-					Control_SetAngleEnable(1);
-				}
-				else
-				{
-					arc_completed = 1;	//已到B或已锁存,本段不再开
-					Control_SetAngleEnable(0);
-				}
+				Angle_SetOnce(TASK_ANGLE_POINT_B);
+				Control_SetAngleEnable(1);
 			}
 			else
 			{
+				arc_completed = 1;	//已到B或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
 		default:	//crossing_count%4==0
-			if(previous_line_state == 1)	//确认压线进入弧段后再读角度环
+			current_yaw = Control_GetYaw();
+			if(arc_completed == 0 && current_yaw < TASK_ANGLE_POINT_D)
 			{
-				current_yaw = Control_GetYaw();
-				if(arc_completed == 0 && current_yaw < TASK_ANGLE_POINT_D)
-				{
-					Angle_SetOnce(TASK_ANGLE_POINT_D);
-					Control_SetAngleEnable(1);
-				}
-				else
-				{
-					arc_completed = 1;	//已到D或已锁存,本段不再开
-					Control_SetAngleEnable(0);
-				}
+				Angle_SetOnce(TASK_ANGLE_POINT_D);
+				Control_SetAngleEnable(1);
 			}
 			else
 			{
+				arc_completed = 1;	//已到D或已锁存,本段不再开
 				Control_SetAngleEnable(0);
 			}
 			break;
