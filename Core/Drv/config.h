@@ -11,7 +11,7 @@
 
 /* ---------------- Drv/imu.c ---------------- */
 #define YAW_GAIN_POS					1.01308f		//正向标度补偿
-#define YAW_GAIN_NEG					1.00870f		//负向标度补偿
+#define YAW_GAIN_NEG					1.00890f		//负向标度补偿
 #define YAW_NOISE_DEG					0.1f			//小于该增量视为噪声,不补偿
 
 /* ---------------- Drv/sensor.h ---------------- */
