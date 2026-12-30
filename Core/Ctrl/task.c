@@ -9,9 +9,8 @@
 #define TASK_SPEED						90				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES			6500			//直段定长兜底,左右平均脉冲累计(A→C实测)
-#define TASK_STRAIGHT_DECEL_START		(TASK_STRAIGHT_PULSES * 3 / 4)	//直段减速起点,最后25%才开始降速
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
-#define TASK_STRAIGHT_END_SPEED			25				//直段末端速度,脉冲/10ms
+#define TASK_STRAIGHT_END_SPEED			20				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧
 #define TASK_ARC_TURN_ANGLE				180.0f			//弧段出弧所需相对入弧转角,度
 #define TASK_ARC_TURN_TOLERANCE			3.0f			//弧段转角到位容差,度
@@ -229,14 +228,14 @@ void Task_Task(void)
 	if(((crossing_count % 2) != 0) && rotation_completed == 1)
 	{
 		uint32_t odometer_value = Control_GetOdo();
-		if(odometer_value <= TASK_STRAIGHT_DECEL_START)
+		if(odometer_value <= (TASK_STRAIGHT_PULSES * 3 / 4))
 		{
 			segment_speed = TASK_SPEED;		//前75%不减速
 		}
 		else
 		{
 			if(odometer_value > TASK_STRAIGHT_PULSES) odometer_value = TASK_STRAIGHT_PULSES;
-			segment_speed = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * (odometer_value - TASK_STRAIGHT_DECEL_START) / (TASK_STRAIGHT_PULSES - TASK_STRAIGHT_DECEL_START));
+			segment_speed = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * (odometer_value - (TASK_STRAIGHT_PULSES * 3 / 4)) / (TASK_STRAIGHT_PULSES - (TASK_STRAIGHT_PULSES * 3 / 4)));
 		}
 		Control_SetTarget(segment_speed, segment_speed);
 	}
