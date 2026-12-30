@@ -2,8 +2,8 @@
 #include "imu.h"
 #include "usart.h"
 
-#define YAW_GAIN_POS	1.01408f	//正向标度补偿
-#define YAW_GAIN_NEG	1.01350f	//负向标度补偿
+#define YAW_GAIN_POS	1.01458f	//正向标度补偿
+#define YAW_GAIN_NEG	1.00900f	//负向标度补偿
 #define YAW_NOISE_DEG	0.1f		//小于该增量视为噪声,不补偿
 
 static float s_yaw = 0.0f;	//补偿后航向角,度,-180~180
