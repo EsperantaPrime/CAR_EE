@@ -57,17 +57,22 @@
 #define PIVOT_SPEED						35				//原地转单轮目标速度,脉冲/10ms
 #define ANGLE_PROPORTIONAL_GAIN			(-1.25f)		//角度环比例
 #define ANGLE_DERIVATIVE_GAIN			(-25.0f)		//角度环微分
+
 #define VELOCITY_PROPORTIONAL_GAIN		(5.0f)			//速度环比例
 #define VELOCITY_INTEGRAL_GAIN			(20.0f)			//速度环积分
 #define VELOCITY_DERIVATIVE_GAIN		(0.0f)			//速度环微分
+
+#define TASK_DISTANCE_KP				0.0231f			//距离环比例
+#define TASK_DISTANCE_KD				0.0f			//距离环微分
+
 #define IMU_YAW_DIRECTION				1.0f			//右转为正,方向不符取-1.0f
 #define YAW_JUMP_MINIMUM				20.0f			//Yaw跳变判定最小阈值,单位度
 #define YAW_JUMP_RATE					0.4f			//每ms允许转角,度/ms
 
 /* ---------------- Ctrl/line.h ---------------- */
-#define LINE_PROPORTIONAL_GAIN       	15.0f			//比例
-#define LINE_INTEGRAL_GAIN        		80.0f			//积分
-#define LINE_DERIVATIVE_GAIN      	  	0.05f			//微分
+#define LINE_PROPORTIONAL_GAIN       	15.0f			//循迹环比例
+#define LINE_INTEGRAL_GAIN        		80.0f			//循迹环积分
+#define LINE_DERIVATIVE_GAIN      	  	0.05f			//循迹环微分
 #define LINE_PERIOD    					0.01f			//控制周期,单位s
 #define LINE_CORRECTION_MAXIMUM  		80				//输出限幅±80脉冲
 

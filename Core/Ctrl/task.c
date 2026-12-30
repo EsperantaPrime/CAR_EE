@@ -21,6 +21,9 @@ static Sensor_Data active_sensor;						//本拍灰度
 static TaskState_t active_state;						//当前状态
 static uint32_t start_time_milliseconds;				//上电计时起点
 static float segment_target_angle;						//当前已下发目标角
+static float distance_last_error;						//上次距离误差
+static uint8_t distance_loop_valid;						//1=本段距离环已初始化
+
 
 /* ---------------- 内部函数 ---------------- */
 //目标角有变化才下发,避免每拍清角度微分基准
@@ -82,6 +85,27 @@ static void Mode_Update(const Sensor_Data *sensor_data)
 		}
 	}
 }
+static int16_t Distance_calc(uint32_t odo)
+{
+	float error, delta_error, output;
+
+	error = (float)TASK_STRAIGHT_PULSES - (float)odo;
+	if(error < 0.0f) error = 0.0f;
+
+	if(distance_loop_valid == 0)			//新直段第一拍:记录基准误差
+	{
+		distance_last_error = error;
+		distance_loop_valid = 1;
+	}
+
+	delta_error = error - distance_last_error;	//本拍误差变化量
+	distance_last_error = error;				//留给下一拍
+
+	output = TASK_STRAIGHT_END_SPEED + TASK_DISTANCE_KP * error + TASK_DISTANCE_KD * delta_error / CONTROL_PERIOD;	//基准速度+P+D
+	if(output > TASK_SPEED) output = TASK_SPEED;		//远距离限到最高速度
+	if(output < TASK_STRAIGHT_END_SPEED) output = TASK_STRAIGHT_END_SPEED;
+	return (int16_t)output;
+}
 
 /* ---------------- 任务 ---------------- */
 void Task_Init(void)
@@ -99,6 +123,8 @@ void Task_Init(void)
 	rotation_completed = 0;
 	previous_flag = 0;
 	segment_target_angle = 0.0f;
+	distance_last_error = 0.0f;
+	distance_loop_valid = 0;
 }
 
 //10ms周期调度
@@ -147,6 +173,7 @@ void Task_Task(void)
 	if(crossing_count != previous_flag)	//换段清弧段锁存与循迹历史
 	{
 		previous_flag = crossing_count;
+		distance_loop_valid = 0;			//换段复位距离环状态
 		arc_completed = 0;
 		arc_entry_valid = 0;
 		arc_turn_completed = 0;
@@ -209,24 +236,18 @@ void Task_Task(void)
 			}
 			break;
 	}
-	//直段转到位后:前75%保持TASK_SPEED,最后25%从TASK_SPEED线性降到END
+	//直段转到位后:距离环按里程给速度,越接近定长越慢
 	//此处为ai提供思路
 	if(((crossing_count % 2) != 0) && rotation_completed == 1)
 	{
 		uint32_t odometer_value = Control_GetOdo();
-		if(odometer_value <= (TASK_STRAIGHT_PULSES * 1 / 2))
-		{
-			segment_speed = TASK_SPEED;		//前75%不减速
-		}
-		else
-		{
-			if(odometer_value > TASK_STRAIGHT_PULSES) odometer_value = TASK_STRAIGHT_PULSES;
-			segment_speed = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * (odometer_value - (TASK_STRAIGHT_PULSES * 1 / 2)) / (TASK_STRAIGHT_PULSES - (TASK_STRAIGHT_PULSES * 1 / 2)));
-		}
+		if(odometer_value > TASK_STRAIGHT_PULSES) odometer_value = TASK_STRAIGHT_PULSES;
+		segment_speed = Distance_calc(odometer_value);
 		Control_SetTarget(segment_speed, segment_speed);
 	}
 	else
 	{
 		Control_SetTarget(TASK_SPEED, TASK_SPEED);
 	}
+
 }
