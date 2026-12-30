@@ -10,7 +10,7 @@
 #define MOTOR_DEAD_ZONE					120				//启动死区,约15%占空比
 
 /* ---------------- Drv/imu.c ---------------- */
-#define YAW_GAIN_POS					1.01378f		//正向标度补偿
+#define YAW_GAIN_POS					1.01358f		//正向标度补偿
 #define YAW_GAIN_NEG					1.00870f		//负向标度补偿
 #define YAW_NOISE_DEG					0.1f			//小于该增量视为噪声,不补偿
 
