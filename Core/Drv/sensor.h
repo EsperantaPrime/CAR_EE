@@ -3,10 +3,7 @@
 #define __SENSOR_H
 
 #include "main.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define SENSOR_CHANNEL_COUNT      11		//通道数
-#define SENSOR_ACTIVE_LEVEL     	1		//压线有效电平
+#include "config.h"
 
 /* ---------------- 类型 ---------------- */
 typedef struct

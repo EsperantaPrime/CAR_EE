@@ -4,12 +4,7 @@
 
 #include "main.h"
 #include "i2c.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define OLED_ADDRESS		0x78
-#define SCREEN_PAGE_NUM		8
-#define SCREEN_COLUMN		128
-#define SCREEN_ROW		64
+#include "config.h"
 
 /* ---------------- 外部变量 ---------------- */
 extern uint8_t ScreenBuffer[SCREEN_PAGE_NUM][SCREEN_COLUMN];	//显存,8页x128列

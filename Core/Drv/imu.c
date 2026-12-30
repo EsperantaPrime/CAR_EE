@@ -1,10 +1,7 @@
 //驱动层:单轴航向模块,USART2(PA2/PA3,115200),只解析Yaw帧
 #include "imu.h"
 #include "usart.h"
-
-#define YAW_GAIN_POS	1.01378f	//正向标度补偿
-#define YAW_GAIN_NEG	1.00870f	//负向标度补偿
-#define YAW_NOISE_DEG	0.1f		//小于该增量视为噪声,不补偿
+#include "config.h"
 
 static float s_yaw = 0.0f;	//补偿后航向角,度,-180~180
 static float s_raw = 0.0f;	//上帧原始Yaw,度

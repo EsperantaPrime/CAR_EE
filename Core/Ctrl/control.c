@@ -13,20 +13,6 @@
 #include "eeprom.h"
 #include <string.h>
 
-/* ---------------- 宏定义 ---------------- */
-#define ANGLE_OUTPUT_LIMIT					12				//角度环输出限幅,脉冲/10ms
-#define PIVOT_SPEED							25				//原地转单轮目标速度,脉冲/10ms
-#define ANGLE_PROPORTIONAL_GAIN				(-1.25f)		//角度环比例
-#define ANGLE_DERIVATIVE_GAIN				(-25.0f)		//角度环微分
-
-#define VELOCITY_PROPORTIONAL_GAIN			(5.0f)			//速度环比例
-#define VELOCITY_INTEGRAL_GAIN				(20.0f)			//速度环积分
-#define VELOCITY_DERIVATIVE_GAIN			(0.0f)			//速度环微分
-
-#define IMU_YAW_DIRECTION					1.0f			//右转为正,方向不符取-1.0f
-#define YAW_JUMP_MINIMUM					20.0f			//Yaw跳变判定最小阈值,单位度
-#define YAW_JUMP_RATE						0.4f			//每ms允许转角,度/ms
-
 /* ---------------- 变量 ---------------- */
 Param_t g_parameters = {ANGLE_PROPORTIONAL_GAIN,
 						ANGLE_DERIVATIVE_GAIN,

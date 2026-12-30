@@ -1,11 +1,7 @@
 //驱动层:电机驱动,TB6612方向脚+PWM
 #include "motor.h"
 #include "tim.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define MOTOR_PULSE_WIDTH_MAXIMUM		999			//PWM量程上限
-#define MOTOR_PULSE_PERIOD				799			//TIM4 ARR,64MHz/4/800=20kHz
-#define MOTOR_DEAD_ZONE					120			//启动死区,约15%占空比
+#include "config.h"
 
 /* ---------------- 内部函数 ---------------- */
 //限幅

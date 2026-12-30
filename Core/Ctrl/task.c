@@ -4,21 +4,7 @@
 #include "control.h"
 #include "sensor.h"
 #include "line.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define TASK_SPEED						90				//正常速度,脉冲/10ms
-#define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			6500			//直段定长兜底,左右平均脉冲累计(A→C实测)
-#define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
-#define TASK_STRAIGHT_END_SPEED			15				//直段末端速度,脉冲/10ms
-#define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧
-#define TASK_ARC_TURN_ANGLE				180.0f			//弧段出弧所需相对入弧转角,度
-#define TASK_ARC_TURN_TOLERANCE			3.0f			//弧段转角到位容差,度
-
-#define TASK_ANGLE_POINT_A				41.945595f		//直段目标角 atan(80/83),R=40,补偿2度
-#define TASK_ANGLE_POINT_C				138.054405f		//180-A
-#define TASK_ANGLE_POINT_B				(-53.465595f)	//弧段调整角,入口按1.5度补偿
-#define TASK_ANGLE_POINT_D				230.455595f		//180+A,入口按1.5度补偿
+#include "config.h"
 
 /* ---------------- 变量 ---------------- */
 uint16_t crossing_count;								//过线次数

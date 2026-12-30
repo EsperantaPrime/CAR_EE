@@ -3,12 +3,7 @@
 #define __SERIAL_H
 
 #include "main.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define SERIAL_LINE_LENGTH	4					//最多缓存行数
-#define SERIAL_ROW_LENGTH	100					//每行最大字节数
-#define SERIAL_RECEIVE_OK		0				//正常接收
-#define SERIAL_RECEIVE_DROP		1				//丢弃本行
+#include "config.h"
 
 /* ---------------- 函数 ---------------- */
 void Serial_Init(void);

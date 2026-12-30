@@ -4,10 +4,7 @@
 
 #include "main.h"
 #include "pid.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define CONTROL_PERIOD		0.01f	//控制周期,单位s
-#define PARAM_FLAG			0xB2	//EEPROM参数有效标志
+#include "config.h"
 
 /* ---------------- 类型 ---------------- */
 typedef struct

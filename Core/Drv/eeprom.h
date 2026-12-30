@@ -3,14 +3,7 @@
 
 #include "main.h"
 #include "i2c.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define I2C_HANDLE 				hi2c1
-#define AT24C02_ADDRESS 		0xA0
-#define AT24C02_PAGE_SIZE 		8
-#define AT24C02_BYTES 			(uint16_t)256
-#define AT24C02_TIMEOUT			200
-#define AT24C02_ADDRESS_SIZE	I2C_MEMADD_SIZE_8BIT
+#include "config.h"
 
 /* ---------------- 函数 ---------------- */
 //写1字节

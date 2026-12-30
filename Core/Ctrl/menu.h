@@ -3,15 +3,7 @@
 #define __MENU_H
 
 #include "main.h"
-
-/* ---------------- 宏定义 ---------------- */
-#define MENU_PAGE_MAIN		0	//主菜单
-#define MENU_PAGE_IMU		1	//IMU数据
-#define MENU_PAGE_UART		2	//串口消息
-#define MENU_PAGE_GRAY		3	//灰度数据
-#define MENU_PAGE_SET		4	//系统设置
-#define MENU_PAGE_TIME		5	//时间设置
-#define MENU_PAGE_LANG		6	//语言选择
+#include "config.h"
 
 /* ---------------- 函数 ---------------- */
 void Menu_Init(void);
