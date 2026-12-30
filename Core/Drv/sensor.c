@@ -26,8 +26,8 @@ static const Sensor_Pin sensor_pin_table[SENSOR_CHANNEL_COUNT] =
 //各路位置权重
 static const int16_t sensor_position_weights[SENSOR_CHANNEL_COUNT] =
 {
-	-12000,-7500,-6000,-4250,-2000,0,
-	2000,4250,7500,8000,12000
+	-15000,-7500,-6000,-4250,-1000,0,
+	1000,4250,7500,8000,15000
 };
 
 //采样11路并算加权位置

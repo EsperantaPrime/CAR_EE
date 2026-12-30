@@ -228,14 +228,14 @@ void Task_Task(void)
 	if(((crossing_count % 2) != 0) && rotation_completed == 1)
 	{
 		uint32_t odometer_value = Control_GetOdo();
-		if(odometer_value <= (TASK_STRAIGHT_PULSES * 3 / 4))
+		if(odometer_value <= (TASK_STRAIGHT_PULSES * 1 / 2))
 		{
 			segment_speed = TASK_SPEED;		//Ç°75%²»¼õËÙ
 		}
 		else
 		{
 			if(odometer_value > TASK_STRAIGHT_PULSES) odometer_value = TASK_STRAIGHT_PULSES;
-			segment_speed = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * (odometer_value - (TASK_STRAIGHT_PULSES * 3 / 4)) / (TASK_STRAIGHT_PULSES - (TASK_STRAIGHT_PULSES * 3 / 4)));
+			segment_speed = TASK_SPEED - (int16_t)((uint32_t)(TASK_SPEED - TASK_STRAIGHT_END_SPEED) * (odometer_value - (TASK_STRAIGHT_PULSES * 1 / 2)) / (TASK_STRAIGHT_PULSES - (TASK_STRAIGHT_PULSES * 1 / 2)));
 		}
 		Control_SetTarget(segment_speed, segment_speed);
 	}
