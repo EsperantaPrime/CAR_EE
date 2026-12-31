@@ -22,8 +22,6 @@ Param_t g_parameters = {ANGLE_PROPORTIONAL_GAIN,
 
 static const uint16_t PARAM_ADDRESS = 0;					//EEPROM存储起始地址
 
-static PID left_wheel_pid;									//左轮PID
-static PID right_wheel_pid;									//右轮PID
 static Sensor_Data sensor_sample;							//灰度采样
 
 static float target_heading_angle = 0.0f;					//目标航向角,单位度
@@ -105,13 +103,42 @@ static int16_t Angle_GetOffset(void)
 	return (int16_t)angle_output;
 }
 
+/* ---------------- 速度环适配 ---------------- */
+//单个速度环复位:装当前参数/限幅并清全部状态
+static void Wheel_PID_ResetOne(PID_T *pid)
+{
+	memset(pid,0,sizeof(PID_T));
+	pid->kp = g_parameters.velocity_proportional_gain;
+	pid->ki = g_parameters.velocity_integral_gain;
+	pid->kd = g_parameters.velocity_derivative_gain;
+	pid->limit = 999.0f;			//输出限幅±999
+}
+
+//左右速度环一起复位
+static void Wheel_PID_Reset(void)
+{
+	Wheel_PID_ResetOne(&g_tLeftMotorPID);
+	Wheel_PID_ResetOne(&g_tRightMotorPID);
+}
+
+//参数同步到左右速度环,不清状态
+static void Wheel_PID_ApplyParam(void)
+{
+	g_tLeftMotorPID.kp = g_parameters.velocity_proportional_gain;
+	g_tLeftMotorPID.ki = g_parameters.velocity_integral_gain;
+	g_tLeftMotorPID.kd = g_parameters.velocity_derivative_gain;
+	g_tRightMotorPID.kp = g_parameters.velocity_proportional_gain;
+	g_tRightMotorPID.ki = g_parameters.velocity_integral_gain;
+	g_tRightMotorPID.kd = g_parameters.velocity_derivative_gain;
+}
+
 /* ---------------- 初始化与控制拍 ---------------- */
 //初始化按键/PID/EEPROM/PWM/编码器/OLED/菜单
 void Control_Init(void)
 {
 	Key_Init();
-	PID_Init(&left_wheel_pid,VELOCITY_PROPORTIONAL_GAIN,VELOCITY_INTEGRAL_GAIN,VELOCITY_DERIVATIVE_GAIN,0.0f,999.0f);		//下限0,不反转
-	PID_Init(&right_wheel_pid,VELOCITY_PROPORTIONAL_GAIN,VELOCITY_INTEGRAL_GAIN,VELOCITY_DERIVATIVE_GAIN,0.0f,999.0f);
+	pid_Init();							//实验室demo初始化PID对象
+	Wheel_PID_Reset();						//速度环装载参数并清状态
 	Param_Load();
 
 	HAL_TIM_PWM_Start(&htim4,TIM_CHANNEL_3);	//左轮
@@ -137,8 +164,7 @@ void Control_Task(void)
 	{
 		left_actual_speed  = Encoder_ReadClear(left);
 		right_actual_speed = Encoder_ReadClear(right);
-		PID_Init(&left_wheel_pid, g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
-		PID_Init(&right_wheel_pid,g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
+		Wheel_PID_Reset();						//速度环装载参数并清状态
 		Line_Reset();
 		debug_angle_offset = 0;
 		debug_line_correction = 0;
@@ -184,8 +210,13 @@ void Control_Task(void)
 	//ai提供补丁
 		odometer_pulses += (uint32_t)(((left_pulse_count < 0 ? -left_pulse_count : left_pulse_count) + (right_pulse_count < 0 ? -right_pulse_count : right_pulse_count)) / 2);	//累计里程
 
-	left_pulse_output  = PID_Calc(&left_wheel_pid, (float)left_wheel_target, (float)left_pulse_count, CONTROL_PERIOD);
-	right_pulse_output = PID_Calc(&right_wheel_pid,(float)right_wheel_target,(float)right_pulse_count,CONTROL_PERIOD);
+	g_tLeftMotorPID.current = (float)left_pulse_count;
+	g_tRightMotorPID.current = (float)right_pulse_count;
+	pid_closeloop_motor((float)left_wheel_target,(float)right_wheel_target);
+	left_pulse_output = g_tLeftMotorPID.out;
+	right_pulse_output = g_tRightMotorPID.out;
+	if(left_pulse_output < 0.0f) left_pulse_output = 0.0f;	//下限0,不反转
+	if(right_pulse_output < 0.0f) right_pulse_output = 0.0f;
 
 	Motor_SetPWM((int16_t)left_pulse_output,(int16_t)right_pulse_output);
 }
@@ -234,16 +265,14 @@ void Control_SetPivot(uint8_t enable)
 {
 	if(enable == pivot_mode_enabled) return;
 	pivot_mode_enabled = enable;
-	PID_Init(&left_wheel_pid, g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
-	PID_Init(&right_wheel_pid,g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
+	Wheel_PID_Reset();						//速度环装载参数并清状态
 	previous_angle_error = 0.0f;
 }
 
 //停车:清PID/目标/计数并刹车
 void Control_Stop(void)
 {
-	PID_Init(&left_wheel_pid, g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
-	PID_Init(&right_wheel_pid,g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain,0.0f,999.0f);
+	Wheel_PID_Reset();						//速度环装载参数并清状态
 	pivot_mode_enabled = 0;
 	angle_loop_enabled = 0;
 	left_target_speed = 0;
@@ -286,8 +315,7 @@ void Param_Load(void)
 	if(AT24C02_ReadOneByte(PARAM_ADDRESS,&flag_byte) != HAL_OK) return;
 	if(flag_byte != PARAM_FLAG) return;
 	AT24C02_ReadByte(PARAM_ADDRESS+1,(uint8_t *)&g_parameters,sizeof(Param_t));
-	PID_SetParameter(&left_wheel_pid, g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain);
-	PID_SetParameter(&right_wheel_pid,g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain);
+	Wheel_PID_ApplyParam();					//参数同步到左右速度环
 }
 
 //参数存入EEPROM
@@ -346,8 +374,7 @@ uint8_t Control_ParseParam(char *command_line)
 	else if(strcmp(parameter_name,"S_KD")==0) g_parameters.velocity_derivative_gain = value;
 	else return 0;
 
-	PID_SetParameter(&left_wheel_pid, g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain);
-	PID_SetParameter(&right_wheel_pid,g_parameters.velocity_proportional_gain,g_parameters.velocity_integral_gain,g_parameters.velocity_derivative_gain);
+	Wheel_PID_ApplyParam();					//参数同步到左右速度环
 	Param_Save();
 	return 1;
 }

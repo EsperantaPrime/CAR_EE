@@ -43,6 +43,18 @@
 #define AT24C02_TIMEOUT					200
 #define AT24C02_ADDRESS_SIZE			I2C_MEMADD_SIZE_8BIT
 
+/* ---------------- Drv/vofa.h ---------------- */
+#define VOFA_DATA_FORMAT				"FireWater"		//数据引擎,FireWater
+#define VOFA_printf						vofa_printf		//打印出口,轻量%.2f防超32KB链接上限
+#define PID_LEFT_MOTOR					0				//波形组:左轮速度环
+#define PID_RIGHT_MOTOR					1				//波形组:右轮速度环
+#define PID_TURN						2				//波形组:循迹转向
+#define PID_ANGLE						3				//波形组:角度环
+#define VOFA_DATAPACK_HEAD				'='				//VOFA命令帧头
+#define VOFA_DATAPACK_END				'\n'			//VOFA命令帧尾
+#define VOFA_DATAPACK_MAXLEN			200				//VOFA命令最大长度
+#define VOFA_DRAW_FLAG					PID_ANGLE		//当前打印的波形组
+
 /* ==================== Algo 算法层 ==================== */
 //Algo/pid.c、pid.h 无宏定义
 

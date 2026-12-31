@@ -65,13 +65,10 @@ static void SysTask_Run(void)
 	}
 }
 
-//50ms:VOFA 8通道遥测
+//50ms:VOFA+波形输出
 static void SysTask_Vofa(void)
 {
-	VOFA_Send(Control_GetYaw(),Control_GetAngleTarget(),
-	          Control_GetTargetLeft(),Control_GetTargetRight(),
-	          Control_GetActualLeft(),Control_GetActualRight(),
-	          crossing_count,(uint8_t)(crossing_count % 2 == 0));
+	vofa_draw_graphical(VOFA_DRAW_FLAG);
 }
 
 /* ---------------- 任务表 ---------------- */

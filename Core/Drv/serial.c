@@ -2,6 +2,7 @@
 #include "main.h"
 #include "usart.h"
 #include "serial.h"
+#include "vofa.h"
 
 static char serial_receive_lines[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];	//接收队列
 static volatile uint8_t serial_receive_count = 0;							//已完成行数
@@ -98,6 +99,7 @@ uint8_t Serial_GetPacket(char *line_buffer)
 void Serial_OnRxByte(void)
 {
 	Serial_RxByte(receive_byte);
+	vofa_set_data(receive_byte);		//VOFA+命令解析
 	Serial_StartRx();
 }
 
