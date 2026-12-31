@@ -7,7 +7,6 @@
  *              波形通道与参数映射改为本工程变量,修正命令解析越界
  *******************************************************************************/
 #include "vofa.h"
-#include "pid.h"
 #include "control.h"
 #include <stdarg.h>
 #include <string.h>
@@ -82,17 +81,17 @@ void vofa_draw_graphical(uint8_t _dataflag)
 {
 	switch(_dataflag)
 	{
-		/* 左轮速度环:目标,实测,输出,比例 */
+		/* 左轮速度环:目标,实测,比例,积分 */
 		case PID_LEFT_MOTOR:
 			VOFA_printf("%.2f,%.2f,%.2f,%.2f\n",
-						g_tLeftMotorPID.target, g_tLeftMotorPID.current,
-						g_tLeftMotorPID.out, g_tLeftMotorPID.kp);
+						(float)Control_GetTargetLeft(), (float)Control_GetActualLeft(),
+						g_parameters.velocity_proportional_gain, g_parameters.velocity_integral_gain);
 			break;
-		/* 右轮速度环:目标,实测,输出,比例 */
+		/* 右轮速度环:目标,实测,比例,积分 */
 		case PID_RIGHT_MOTOR:
 			VOFA_printf("%.2f,%.2f,%.2f,%.2f\n",
-						g_tRightMotorPID.target, g_tRightMotorPID.current,
-						g_tRightMotorPID.out, g_tRightMotorPID.kp);
+						(float)Control_GetTargetRight(), (float)Control_GetActualRight(),
+						g_parameters.velocity_proportional_gain, g_parameters.velocity_integral_gain);
 			break;
 		/* 角度环:当前航向,目标航向,角度差速,循迹修正 */
 		case PID_ANGLE:
@@ -185,6 +184,30 @@ static float vofa_get_data(uint8_t _head, uint8_t _end)
 	return Vofa_ParseFloat(_VofaData);	//字符串转浮点
 }
 
+//拼"名字=数值"命令行,交Control_ParseParam统一改参数并存EEPROM
+static void Vofa_SetParam(const char *name, float value)
+{
+	char line[32];
+	uint8_t n = 0;
+	int32_t x;
+
+	while(*name && n < 8) line[n++] = *name++;
+	line[n++] = '=';
+	x = (int32_t)(value * 1000.0f + (value >= 0.0f ? 0.5f : -0.5f));
+	if(x < 0)
+	{
+		line[n++] = '-';
+		x = -x;
+	}
+	n = (uint8_t)(Vofa_PutUint(&line[n], (uint32_t)(x / 1000)) - line);
+	line[n++] = '.';
+	line[n++] = (char)('0' + (x / 100) % 10);
+	line[n++] = (char)('0' + (x / 10) % 10);
+	line[n++] = (char)('0' + x % 10);
+	line[n] = '\0';
+	Control_ParseParam(line);
+}
+
 //命令写入SRAM参数,掉电丢失;格式 "P1=1.23\n" 数据号2字节
 static void vofa_set_sram_data(uint8_t _head, float _data)
 {
@@ -210,21 +233,15 @@ static void vofa_set_sram_data(uint8_t _head, float _data)
 	//速度环[2],左右轮共用参数
 	else if(g_ucVofaBuf[_id_pos1] == 'P' && g_ucVofaBuf[_id_pos2] == '2')
 	{
-		g_parameters.velocity_proportional_gain = _data;
-		g_tLeftMotorPID.kp = _data;
-		g_tRightMotorPID.kp = _data;
+		Vofa_SetParam("S_KP", _data);		//同步到原PID并存EEPROM
 	}
 	else if(g_ucVofaBuf[_id_pos1] == 'I' && g_ucVofaBuf[_id_pos2] == '2')
 	{
-		g_parameters.velocity_integral_gain = _data;
-		g_tLeftMotorPID.ki = _data;
-		g_tRightMotorPID.ki = _data;
+		Vofa_SetParam("S_KI", _data);
 	}
 	else if(g_ucVofaBuf[_id_pos1] == 'D' && g_ucVofaBuf[_id_pos2] == '2')
 	{
-		g_parameters.velocity_derivative_gain = _data;
-		g_tLeftMotorPID.kd = _data;
-		g_tRightMotorPID.kd = _data;
+		Vofa_SetParam("S_KD", _data);
 	}
 	else if(g_ucVofaBuf[_id_pos1] == 'T' && g_ucVofaBuf[_id_pos2] == '2')
 	{
