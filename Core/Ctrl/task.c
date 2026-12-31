@@ -23,7 +23,7 @@ static uint32_t start_time_milliseconds;				//上电计时起点
 static float segment_target_angle;						//当前已下发目标角
 static float distance_last_error;						//上次距离误差
 static uint8_t distance_loop_valid;						//1=本段距离环已初始化
-
+static uint8_t start_forward_flag;						//上电前进标志位
 
 /* ---------------- 内部函数 ---------------- */
 //目标角有变化才下发,避免每拍清角度微分基准
@@ -101,7 +101,9 @@ static int16_t Distance_calc(uint32_t odo)
 	delta_error = error - distance_last_error;	//本拍误差变化量
 	distance_last_error = error;				//留给下一拍
 
-	output = TASK_STRAIGHT_END_SPEED + TASK_DISTANCE_KP * error + TASK_DISTANCE_KD * delta_error / CONTROL_PERIOD;	//基准速度+P+D
+	output = TASK_STRAIGHT_END_SPEED + 
+			TASK_DISTANCE_KP * error + 
+			TASK_DISTANCE_KD * delta_error / CONTROL_PERIOD;	//基准速度+P+D
 	if(output > TASK_SPEED) output = TASK_SPEED;		//远距离限到最高速度
 	if(output < TASK_STRAIGHT_END_SPEED) output = TASK_STRAIGHT_END_SPEED;
 	return (int16_t)output;
@@ -150,6 +152,13 @@ void Task_Task(void)
 	if(active_state == TASK_DONE)
 	{
 		Control_Stop();
+		return;
+	}
+	//前进10cm只执行一次
+	if(start_forward_flag == 0)
+	{
+		Control_SetTarget(TASK_SPEED, TASK_SPEED);
+		if(Control_GetOdo() >= TASK_START_FORWARD_PULSES) start_forward_flag = 1;
 		return;
 	}
 
