@@ -184,6 +184,9 @@ void Control_Task(void)
 	//ai提供补丁
 		odometer_pulses += (uint32_t)(((left_pulse_count < 0 ? -left_pulse_count : left_pulse_count) + (right_pulse_count < 0 ? -right_pulse_count : right_pulse_count)) / 2);	//累计里程
 
+	//距离环给负目标时才允许负输出,其余场合仍钳在0不反转
+	left_wheel_pid.output_minimum  = (left_target_speed  < 0) ? -999.0f : 0.0f;
+	right_wheel_pid.output_minimum = (right_target_speed < 0) ? -999.0f : 0.0f;
 	left_pulse_output  = PID_Calc(&left_wheel_pid, (float)left_wheel_target, (float)left_pulse_count, CONTROL_PERIOD);
 	right_pulse_output = PID_Calc(&right_wheel_pid,(float)right_wheel_target,(float)right_pulse_count,CONTROL_PERIOD);
 

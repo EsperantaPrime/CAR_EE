@@ -74,7 +74,7 @@
 #define VELOCITY_INTEGRAL_GAIN			(20.0f)			//速度环积分
 #define VELOCITY_DERIVATIVE_GAIN		(0.0f)			//速度环微分
 
-#define TASK_DISTANCE_KP				0.0231f			//距离环比例
+#define TASK_DISTANCE_KP				0.046f			//距离环比例
 #define TASK_DISTANCE_KD				0.0f			//距离环微分
 
 #define IMU_YAW_DIRECTION				1.0f			//右转为正,方向不符取-1.0f
@@ -111,7 +111,9 @@
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES			6500			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
-#define TASK_STRAIGHT_END_SPEED			15				//直段末端速度,脉冲/10ms
+#define TASK_STRAIGHT_END_SPEED			25				//直段末端速度,脉冲/10ms
+#define TASK_STRAIGHT_BRAKE_PULSES		195				//直段末端反速度急停区,剩余脉冲数(6500的3%)
+#define TASK_STRAIGHT_BRAKE_SPEED		50				//反速度急停目标,脉冲/10ms(代码取负)
 #define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧
 #define TASK_ARC_TURN_ANGLE				180.0f			//弧段出弧所需相对入弧转角,度
 #define TASK_ARC_TURN_TOLERANCE			3.0f			//弧段转角到位容差,度
@@ -120,5 +122,7 @@
 #define TASK_ANGLE_POINT_C				138.054405f		//180-A
 #define TASK_ANGLE_POINT_B				(-53.465595f)	//弧段调整角,入口按1.5度补偿
 #define TASK_ANGLE_POINT_D				230.455595f		//180+A,入口按1.5度补偿
+
+#define TASK_START_FORWARD_PULSES		650				//上电前进的脉冲数
 
 #endif
