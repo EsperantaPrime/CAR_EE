@@ -10,7 +10,7 @@
 #define MOTOR_DEAD_ZONE					120				//启动死区,约15%占空比
 
 /* ---------------- Drv/imu.c ---------------- */
-#define YAW_GAIN_POS					1.01288f		//正向标度补偿
+#define YAW_GAIN_POS					1.01500f		//正向标度补偿
 #define YAW_GAIN_NEG					1.00890f		//负向标度补偿
 #define YAW_NOISE_DEG					0.1f			//小于该增量视为噪声,不补偿
 
@@ -107,9 +107,9 @@
 #define MENU_VISIBLE_ROWS				3				//标题下显示3项
 
 /* ---------------- Ctrl/task.c ---------------- */
-#define TASK_SPEED						90				//正常速度,脉冲/10ms
+#define TASK_SPEED						95				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			5500			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES			6400			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			25				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧
@@ -121,6 +121,7 @@
 #define TASK_ANGLE_POINT_B				(-53.465595f)	//弧段调整角,入口按1.5度补偿
 #define TASK_ANGLE_POINT_D				230.455595f		//180+A,入口按1.5度补偿
 
+#define TASK_LAP_COUNT					4				//跑满圈数, 4圈(16段)后停车
 #define TASK_START_FORWARD_PULSES		650				//上电前进的脉冲数
 
 #endif
