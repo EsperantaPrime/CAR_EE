@@ -10,8 +10,8 @@
 #define MOTOR_DEAD_ZONE					120				//启动死区,约15%占空比
 
 /* ---------------- Drv/imu.c ---------------- */
-#define YAW_GAIN_POS					1.01308f		//正向标度补偿
-#define YAW_GAIN_NEG					1.01308f		//负向标度补偿(同AC)
+#define YAW_GAIN_POS					1.01288f		//正向标度补偿
+#define YAW_GAIN_NEG					1.00890f		//负向标度补偿
 #define YAW_NOISE_DEG					0.1f			//小于该增量视为噪声,不补偿
 
 /* ---------------- Drv/sensor.h ---------------- */
@@ -82,9 +82,9 @@
 #define YAW_JUMP_RATE					0.4f			//每ms允许转角,度/ms
 
 /* ---------------- Ctrl/line.h ---------------- */
-#define LINE_PROPORTIONAL_GAIN       	15.0f			//循迹环比例
+#define LINE_PROPORTIONAL_GAIN       	18.0f			//循迹环比例
 #define LINE_INTEGRAL_GAIN        		80.0f			//循迹环积分
-#define LINE_DERIVATIVE_GAIN      	  	0.05f			//循迹环微分
+#define LINE_DERIVATIVE_GAIN      	  	0.04f			//循迹环微分
 #define LINE_PERIOD    					0.01f			//控制周期,单位s
 #define LINE_CORRECTION_MAXIMUM  		80				//输出限幅±80脉冲
 
@@ -109,7 +109,7 @@
 /* ---------------- Ctrl/task.c ---------------- */
 #define TASK_SPEED						90				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			5700			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES			5500			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			25				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧
