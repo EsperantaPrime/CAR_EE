@@ -91,7 +91,7 @@ static int16_t Distance_calc(uint32_t odo)
 
 	error = (float)TASK_STRAIGHT_PULSES - (float)odo;
 	if(error < 0.0f) error = 0.0f;
-	if(error <= (float)(TASK_STRAIGHT_PULSES * 5 / 100)) return -70;	//最后3%:直接反速度急停
+	if(error <= (float)(TASK_STRAIGHT_PULSES * 7 / 100)) return -75;	//最后3%:直接反速度急停
 
 	if(distance_loop_valid == 0)			//新直段第一拍:记录基准误差
 	{

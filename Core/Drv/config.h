@@ -50,6 +50,7 @@
 #define PID_RIGHT_MOTOR					1				//波形组:右轮速度环
 #define PID_TURN						2				//波形组:循迹转向
 #define PID_ANGLE						3				//波形组:角度环
+#define PID_ENCODER						4				//波形组:编码器统计
 #define VOFA_DATAPACK_HEAD				'='				//VOFA命令帧头
 #define VOFA_DATAPACK_END				'\n'			//VOFA命令帧尾
 #define VOFA_DATAPACK_MAXLEN			200				//VOFA命令最大长度
@@ -107,9 +108,9 @@
 #define MENU_VISIBLE_ROWS				3				//标题下显示3项
 
 /* ---------------- Ctrl/task.c ---------------- */
-#define TASK_SPEED						95				//正常速度,脉冲/10ms
+#define TASK_SPEED						100				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
-#define TASK_STRAIGHT_PULSES			6400			//直段定长兜底,左右平均脉冲累计(A→C实测)
+#define TASK_STRAIGHT_PULSES			6300			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
 #define TASK_STRAIGHT_END_SPEED			25				//直段末端速度,脉冲/10ms
 #define TASK_ARC_CONFIRM_LINE_STEPS		30				//弧段至少确认压线拍数,够数才允许判出弧

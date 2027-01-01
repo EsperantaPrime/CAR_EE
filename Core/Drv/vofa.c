@@ -105,6 +105,13 @@ void vofa_draw_graphical(uint8_t _dataflag)
 						(float)Control_GetCorrect(), (float)Control_GetOffset(),
 						(float)Control_GetTargetLeft(), (float)Control_GetTargetRight());
 			break;
+		/* 编码器统计:左轮脉冲,右轮脉冲,左右平均速度,累计里程 */
+		case PID_ENCODER:
+			VOFA_printf("%.2f,%.2f,%.2f,%.2f\n",
+						(float)Control_GetActualLeft(), (float)Control_GetActualRight(),
+						((float)Control_GetActualLeft() + (float)Control_GetActualRight()) / 2.0f,
+						(float)Control_GetOdo());
+			break;
 		default:
 			break;
 	}
