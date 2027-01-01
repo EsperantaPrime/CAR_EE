@@ -108,7 +108,7 @@
 #define MENU_VISIBLE_ROWS				3				//标题下显示3项
 
 /* ---------------- Ctrl/task.c ---------------- */
-#define TASK_SPEED						100				//正常速度,脉冲/10ms
+#define TASK_SPEED						95				//正常速度,脉冲/10ms
 #define TASK_ANGLE_TOLERANCE			2.0f			//直段原地转到位容差,度
 #define TASK_STRAIGHT_PULSES			6300			//直段定长兜底,左右平均脉冲累计(A→C实测)
 #define TASK_PRESS_MINIMUM_ODOMETER		2000			//压线提前的最小里程,防转完还压着弧尾线
@@ -121,8 +121,8 @@
 #define TASK_ANGLE_POINT_C				138.054405f		//180-A
 #define TASK_ANGLE_POINT_B				(-53.465595f)	//弧段调整角,入口按1.5度补偿
 #define TASK_ANGLE_POINT_D				230.455595f		//180+A,入口按1.5度补偿
+#define TASK_ANGLE_POINT_E				37.659808f		//首圈A→C特殊角 atan(80/100)
 
 #define TASK_LAP_COUNT					4				//跑满圈数, 4圈(16段)后停车
-#define TASK_START_FORWARD_PULSES		650				//上电前进的脉冲数
 
 #endif

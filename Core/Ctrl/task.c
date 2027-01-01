@@ -23,7 +23,6 @@ static uint32_t start_time_milliseconds;				//上电计时起点
 static float segment_target_angle;						//当前已下发目标角
 static float distance_last_error;						//上次距离误差
 static uint8_t distance_loop_valid;						//1=本段距离环已初始化
-static uint8_t start_forward_flag;						//上电前进标志位
 
 /* ---------------- 内部函数 ---------------- */
 //目标角有变化才下发,避免每拍清角度微分基准
@@ -91,7 +90,7 @@ static int16_t Distance_calc(uint32_t odo)
 
 	error = (float)TASK_STRAIGHT_PULSES - (float)odo;
 	if(error < 0.0f) error = 0.0f;
-	if(error <= (float)(TASK_STRAIGHT_PULSES * 7 / 100)) return -75;	//最后3%:直接反速度急停
+	if(error <= (float)(TASK_STRAIGHT_PULSES * 1 / 10)) return -70;	//最后3%:直接反速度急停
 
 	if(distance_loop_valid == 0)			//新直段第一拍:记录基准误差
 	{
@@ -155,13 +154,6 @@ void Task_Task(void)
 		Control_Stop();
 		return;
 	}
-	//前进10cm只执行一次
-	if(start_forward_flag == 0)
-	{
-		Control_SetTarget(TASK_SPEED, TASK_SPEED);
-		if(Control_GetOdo() >= TASK_START_FORWARD_PULSES) start_forward_flag = 1;
-		return;
-	}
 
 	//弧段:确认压线后全白1拍出弧;直段:压线提前进弧,走满定长兜底
 	if((crossing_count % 2) == 0)
@@ -205,6 +197,7 @@ void Task_Task(void)
 		case 3:
 		{
 			float target_angle = ((crossing_count % 4) == 1) ? TASK_ANGLE_POINT_A : TASK_ANGLE_POINT_C;
+			if(crossing_count == 1) target_angle = TASK_ANGLE_POINT_E;	//首圈A→C直段走E角
 			Angle_SetOnce(target_angle);
 			if(rotation_completed == 0)
 			{
