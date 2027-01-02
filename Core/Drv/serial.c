@@ -7,6 +7,8 @@
 static char serial_receive_lines[SERIAL_LINE_LENGTH][SERIAL_ROW_LENGTH];	//接收队列
 static volatile uint8_t serial_receive_count = 0;							//已完成行数
 
+static uint8_t serial_tx_buffer[SERIAL_TX_LENGTH];	//DMA发送缓冲
+
 static uint8_t receive_byte;	//单字节接收缓冲
 static uint8_t receive_state;	//0=正常接收,1=丢弃本行
 static uint8_t receive_line_index;	//写行指针
@@ -61,17 +63,20 @@ void Serial_Init(void)
 	Serial_StartRx();
 }
 
-//发1字节
-static void Serial_SendByte(uint8_t byte_value)
-{
-	HAL_UART_Transmit(&huart1,&byte_value,1,0xFFFF);
-}
-
-//发字符串
+//发字符串:DMA发送,等上一帧结束后再装新帧
 void Serial_SendString(char *text)
 {
-	uint16_t index;
-	for(index=0;text[index]!='\0';index++) Serial_SendByte((uint8_t)text[index]);
+	uint16_t index,length=0;
+	uint32_t timeout=0;
+
+	while(text[length]!='\0' && length<SERIAL_TX_LENGTH-1) length++;
+	if(length==0) return;
+
+	for(index=0;index<length;index++) serial_tx_buffer[index]=(uint8_t)text[index];
+
+	while(huart1.gState!=HAL_UART_STATE_READY && timeout<SERIAL_TX_TIMEOUT) timeout++;
+	if(huart1.gState!=HAL_UART_STATE_READY) HAL_UART_AbortTransmit(&huart1);
+	HAL_UART_Transmit_DMA(&huart1,serial_tx_buffer,length);
 }
 
 //取一行到line_buffer,line_buffer至少SERIAL_ROW_LENGTH字节

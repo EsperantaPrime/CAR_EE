@@ -71,6 +71,12 @@ static void SysTask_Vofa(void)
 	vofa_draw_graphical(VOFA_DRAW_FLAG);
 }
 
+//10ms:调试模式使能控制环,速度目标与参数由VOFA下发
+static void SysTask_Debug(void)
+{
+	Control_SetRun(1);
+}
+
 /* ---------------- 任务表 ---------------- */
 //字段:{所属状态,Run,初值ms,重载ms,函数}
 static TaskComps_T g_tTaskComps[] =
@@ -80,6 +86,12 @@ static TaskComps_T g_tTaskComps[] =
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Run},		//10ms:任务+控制
 	{SYS_STA_RUN, 0, 10, 10, SysTask_Disp},		//10ms:显示
 	{SYS_STA_RUN, 0, 50, 50, SysTask_Vofa},		//50ms:VOFA
+
+	{SYS_STA_DEBUG, 0, 10, 10, SysTask_Uart},		//DEBUG:10ms串口
+	{SYS_STA_DEBUG, 0, 10, 10, SysTask_Menu},		//DEBUG:10ms菜单
+	{SYS_STA_DEBUG, 0, 10, 10, SysTask_Debug},		//DEBUG:10ms控制环使能
+	{SYS_STA_DEBUG, 0, 10, 10, SysTask_Disp},		//DEBUG:10ms显示
+	{SYS_STA_DEBUG, 0, 50, 50, SysTask_Vofa},		//DEBUG:50msVOFA
 };
 
 /* ---------------- 系统函数 ---------------- */

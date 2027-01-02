@@ -30,6 +30,7 @@ static float target_heading_angle = 0.0f;					//目标航向角,单位度
 static float yaw_zero_offset = 0.0f;						//航向零位
 static float previous_angle_error = 0.0f;					//上次角度误差
 static uint8_t pivot_mode_enabled = 0;						//1=原地转模式
+static uint8_t debug_mode_enabled = 0;						//1=调试模式,屏蔽循迹
 static uint8_t angle_loop_enabled = 0;						//1=弧线段角度环使能
 
 static int16_t left_target_speed = 0;						//左轮目标速度,脉冲/10ms
@@ -154,6 +155,11 @@ void Control_Task(void)
 	//角度环:直段(奇)常开,弧段(偶)由angle_loop_enabled按Yaw门限控制
 	if(((crossing_count % 2) != 0) || angle_loop_enabled == 1) angle_offset = Angle_GetOffset();
 	else angle_offset = 0;
+	if(debug_mode_enabled != 0)	//调试模式:关循迹,角度环按目标航向运行
+	{
+		line_correction = 0;
+		angle_offset = Angle_GetOffset();
+	}
 
 	if(pivot_mode_enabled == 0)
 	{
@@ -230,6 +236,13 @@ void Control_SetAngle(float target)
 void Control_SetAngleEnable(uint8_t enable)
 {
 	angle_loop_enabled = enable;
+}
+
+//调试模式开关:1=关循迹,角度环以当前航向为目标
+void Control_SetDebug(uint8_t enable)
+{
+	debug_mode_enabled = enable;
+	if(enable != 0) Control_SetAngle(Control_GetYaw());
 }
 
 //原地转模式开关:1=一停一进,0=正常差速

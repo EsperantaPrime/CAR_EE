@@ -5,6 +5,7 @@
 #include "sensor.h"
 #include "task.h"
 #include "control.h"
+#include "sys.h"
 
 /* ---------------- 菜单项 ---------------- */
 static uint8_t *const main_menu_items[MENU_MAIN_COUNT + 1] =
@@ -14,6 +15,7 @@ static uint8_t *const main_menu_items[MENU_MAIN_COUNT + 1] =
 	(uint8_t *)"串口消息",
 	(uint8_t *)"灰度数据",
 	(uint8_t *)"系统设置",
+	(uint8_t *)"调试模式",
 };
 
 static uint8_t *const imu_menu_items[MENU_SET_COUNT - 2] =
@@ -42,6 +44,11 @@ static uint8_t *const language_menu_items[MENU_LANGUAGE_COUNT] =
 {
 	(uint8_t *)"Chinese",
 	(uint8_t *)"English",
+	(uint8_t *)"> 返回",
+};
+
+static uint8_t *const debug_menu_items[MENU_SET_COUNT - 2] =
+{
 	(uint8_t *)"> 返回",
 };
 
@@ -197,6 +204,23 @@ static void Menu_DrawGray(void)
 	OLED_RefreshRAM();
 }
 
+//调试页:显示速度环目标与实际
+static void Menu_DrawDebug(void)
+{
+	uint8_t text_buffer[12];
+
+	OLED_ClearRAM();
+	OLED_ShowChinese(0,0,(uint8_t *)"调试模式");
+	OLED_ShowChinese(0,16,(uint8_t *)"目标");
+	Menu_Fmt1((int16_t)(Control_GetTargetLeft()*10.0f),text_buffer);
+	OLED_ShowStr(32,16,text_buffer,2);
+	OLED_ShowChinese(0,32,(uint8_t *)"实际");
+	Menu_Fmt1((int16_t)(Control_GetActualLeft()*10.0f),text_buffer);
+	OLED_ShowStr(32,32,text_buffer,2);
+	OLED_ShowChinese(0,48,debug_menu_items[0]);
+	OLED_RefreshRAM();
+}
+
 //系统设置页
 static void Menu_DrawSet(void)
 {
@@ -285,6 +309,9 @@ static void Menu_Draw(void)
 		case MENU_PAGE_LANG:
 			Menu_DrawLang();
 			break;
+		case MENU_PAGE_DEBUG:
+			Menu_DrawDebug();
+			break;
 	}
 }
 
@@ -318,8 +345,23 @@ static void Menu_Enter(void)
 			if(cursor_index==1) current_page=MENU_PAGE_IMU;
 			else if(cursor_index==2) current_page=MENU_PAGE_UART;
 			else if(cursor_index==3) current_page=MENU_PAGE_GRAY;
-			else current_page=MENU_PAGE_SET;
+			else if(cursor_index==4) current_page=MENU_PAGE_SET;
+			else
+			{
+				current_page=MENU_PAGE_DEBUG;
+				Control_SetDebug(1);
+				Control_Stop();
+				g_eSysFlagManage=SYS_STA_DEBUG;
+			}
 			cursor_index=0;
+			break;
+
+		case MENU_PAGE_DEBUG:
+			Control_SetDebug(0);
+			Control_Stop();
+			g_eSysFlagManage=SYS_STA_RUN;
+			current_page=MENU_PAGE_MAIN;
+			cursor_index=5;
 			break;
 
 		case MENU_PAGE_SET:
@@ -368,7 +410,7 @@ void Menu_Task(void)
 	if(key_code & KEY_PC13){ Menu_Enter(); display_pending=1; }
 
 	//IMU/灰度/时间页:定时刷新数据
-	if(current_page==MENU_PAGE_IMU || current_page==MENU_PAGE_GRAY || current_page==MENU_PAGE_TIME)
+	if(current_page==MENU_PAGE_IMU || current_page==MENU_PAGE_GRAY || current_page==MENU_PAGE_TIME || current_page==MENU_PAGE_DEBUG)
 	{
 		current_tick = HAL_GetTick();
 		if((current_tick-live_refresh_tick)>=MENU_LIVE_REFRESH_INTERVAL)

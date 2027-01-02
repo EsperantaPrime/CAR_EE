@@ -9,7 +9,8 @@
 typedef enum
 {
 	SYS_STA_INIT = 0,		//初始化
-	SYS_STA_RUN				//运行
+	SYS_STA_RUN,			//运行
+	SYS_STA_DEBUG			//调试
 } SYS_FLAG_STA_E;
 
 extern SYS_FLAG_STA_E g_eSysFlagManage;	//当前系统状态

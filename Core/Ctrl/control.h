@@ -30,6 +30,7 @@ void Control_SetTarget(int16_t left,int16_t right);//设左右轮目标速度,单位脉冲/1
 void Control_SetAngle(float target);				//设目标航向角
 void Control_SetAngleEnable(uint8_t enable);		//弧线段角度环强制使能
 void Control_SetPivot(uint8_t enable);				//原地转模式开关
+void Control_SetDebug(uint8_t enable);				//调试模式开关,1=关循迹,角度环以当前航向为目标
 void Control_Stop(void);							//停车:清PID/计数/目标并刹车
 void Control_FlushEncoder(void);					//清编码器计数
 void Control_SetYawZero(void);						//以当前Yaw为0度
